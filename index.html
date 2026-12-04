@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Free Graph Digitizer – Image to CSV | Graph Trace</title>
-<meta name="description" content="Convert graph images to CSV with Graph Trace. Calibrate the axes, trace curves, and export data for Excel. Free to use, and your images stay in your browser.">
+<title>Graph Digitizer – Convert Graph Images to CSV</title>
+<meta name="description" content="Convert graph images to CSV with Graph Digitizer. Calibrate the axes, trace curves, and export data for Excel. Free to use, and your images stay in your browser.">
 <link rel="canonical" href="https://zarvan18.github.io/graph-trace/">
 <style>
 :root {
@@ -412,6 +412,44 @@ input:focus{outline:none;border-color:var(--accent);background:var(--panel);box-
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
+.help-dialog {
+  width: min(calc(100% - 28px), 540px);
+  max-height: calc(100vh - 28px);
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(16px, 4vw, 24px);
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line-2);
+  border-radius: 13px;
+  box-shadow: var(--shadow);
+}
+.help-dialog::backdrop { background: #0006; }
+.help-head, .help-actions { display: flex; align-items: center; gap: 8px; }
+.help-head { justify-content: space-between; }
+.help-head h2 { margin: 0; font-size: 20px; line-height: 1.2; }
+.help-dialog h3 { margin: 18px 0 6px; font-size: 15px; }
+.help-dialog ol { margin: 0; padding-inline-start: 22px; }
+.help-dialog li + li { margin-top: 6px; }
+.help-feedback { margin-top: 18px; border-top: 1px solid var(--line); }
+.help-feedback p { margin: 0 0 10px; }
+.help-feedback label { display: block; font-weight: 600; margin-bottom: 5px; }
+.help-feedback textarea {
+  display: block;
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+  font-size: 16px;
+  padding: 8px 10px;
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-radius: 7px;
+}
+.help-actions { flex-wrap: wrap; margin-top: 10px; }
+.help-actions .btn { min-height: 32px; text-decoration: none; }
+.help-feedback .help-status { min-height: 1.45em; margin: 6px 0 0; font-size: 12px; }
+
 @media (prefers-reduced-motion: reduce){*{transition-duration:.01ms !important}}
 
 @media (max-width:930px){
@@ -546,12 +584,13 @@ tbody tr:hover td { background: var(--accent-soft); }
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"></span>
-      <div><h1>Graph Trace</h1><span class="sub">Curve digitizer</span></div>
+      <div><h1>Graph Digitizer</h1><span class="sub">Graph image to CSV</span></div>
     </div>
     <span class="saved lbl" id="savedTag" role="status"></span>
     <div class="project-actions">
       <button class="btn" id="btnOpenProj">Open project</button>
       <button class="btn primary" id="btnSaveProj">Save project</button>
+      <button class="btn" id="btnHelp" type="button" aria-haspopup="dialog" aria-controls="helpDialog">Help &amp; feedback</button>
       <button class="btn ghost sm" id="btnReset" title="Erase all sheets, images, calibration and points">Reset all</button>
     </div>
     <input type="file" id="file" accept="image/*" hidden>
@@ -747,6 +786,33 @@ tbody tr:hover td { background: var(--accent-soft); }
   <button data-a="dup">Duplicate sheet</button>
   <button data-a="close" class="danger">Close sheet</button>
 </div>
+
+<dialog class="help-dialog" id="helpDialog" aria-labelledby="helpTitle">
+  <div class="help-head">
+    <h2 id="helpTitle">Help &amp; feedback</h2>
+    <button class="btn" id="btnCloseHelp" type="button" autofocus>Close</button>
+  </div>
+  <section aria-labelledby="helpSteps">
+    <h3 id="helpSteps">Use Graph Digitizer</h3>
+    <ol>
+      <li><strong>Open image</strong>, drop an image onto the canvas, or paste a screenshot.</li>
+      <li>In <strong>Axis calibration</strong>, use <strong>Set</strong> to mark two positions on each axis and enter their values. Set the pixel size with <strong>Draw pixel box</strong>.</li>
+      <li>Click along a curve to collect points. Use <strong>Add curve</strong> to trace a separate series.</li>
+      <li>Choose <strong>Download CSV</strong> or <strong>Copy for Excel</strong>. Use <strong>Save project</strong> to reopen your image, calibration, and points later.</li>
+    </ol>
+  </section>
+  <section class="help-feedback" aria-labelledby="feedbackTitle">
+    <h3 id="feedbackTitle">Suggest an improvement</h3>
+    <p id="feedbackPrivacy">Copy your suggestion, then paste it into a GitHub comment. You’ll need to sign in, and comments are public. Leave out private details and project data.</p>
+    <label for="suggestionText">Your suggestion (optional)</label>
+    <textarea id="suggestionText" rows="3" aria-describedby="feedbackPrivacy"></textarea>
+    <div class="help-actions">
+      <button class="btn" id="btnCopySuggestion" type="button">Copy suggestion</button>
+      <a class="btn" href="https://github.com/zarvan18/graph-trace/issues/1" target="_blank" rel="noopener noreferrer">Post on GitHub</a>
+    </div>
+    <p class="help-status" id="suggestionStatus" role="status"></p>
+  </section>
+</dialog>
 
 <div class="toast" id="toast" role="status"></div>
 
@@ -2950,6 +3016,7 @@ function pad(v){ return String(v); }
 
 /* ---------------- keyboard ---------------- */
 window.addEventListener('keydown', function(e){
+  if($('helpDialog').open) return;
   var control = e.target.closest && e.target.closest('input, textarea, select, button, summary, [contenteditable="true"]');
   var typing = control && control.matches('input, textarea, select, [contenteditable="true"]');
   if(e.code==='Space' && !control){ S.spaceDown=true; stage.classList.add('panning'); e.preventDefault(); }
@@ -2968,6 +3035,7 @@ window.addEventListener('keyup', function(e){
 });
 
 window.addEventListener('paste', function(e){
+  if($('helpDialog').open) return;
   var items=(e.clipboardData||{}).items||[];
   for(var i=0;i<items.length;i++){
     if(items[i].type && items[i].type.indexOf('image')===0){
@@ -2990,6 +3058,29 @@ stage.addEventListener('drop', function(e){
 });
 
 /* ---------------- controls ---------------- */
+$('btnHelp').addEventListener('click', function(){ $('helpDialog').showModal(); });
+$('btnCloseHelp').addEventListener('click', function(){ $('helpDialog').close(); });
+$('suggestionText').addEventListener('input', function(){ $('suggestionStatus').textContent=''; });
+$('btnCopySuggestion').addEventListener('click', function(){
+  var input=$('suggestionText'), status=$('suggestionStatus');
+  var text=input.value.trim();
+  if(!text){
+    status.textContent='Write a suggestion to copy, or post directly on GitHub.';
+    input.focus();
+    return;
+  }
+  var copied=function(){ status.textContent='Suggestion copied. Paste it into a GitHub comment.'; };
+  var selectForCopy=function(){
+    if(!$('helpDialog').open) return;
+    input.focus();
+    input.select();
+    status.textContent='Copy the selected text with your device’s Copy command ('+(mac ? '⌘C' : 'Ctrl+C')+' on a keyboard).';
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(copied, selectForCopy);
+  } else selectForCopy();
+});
+
 $('btnOpen').addEventListener('click', function(){ $('file').click(); });
 $('btnOpen2').addEventListener('click', function(){ $('file').click(); });
 $('btnSample').addEventListener('click', loadSample);
@@ -3712,7 +3803,7 @@ function openProject(f){
     if(data && typeof data.html==='string' && !projectSheets(data).length){
       toast('This file contains the app. Open a .curvedig.json project instead.'); return;
     }
-    if(!validProject(data)){ toast('This is not a valid Curve Digitizer project'); return; }
+    if(!validProject(data)){ toast('This is not a valid Graph Digitizer project'); return; }
     flushDoc();
     var previousSheets=S.docs;
     applySession(data);
