@@ -10,9 +10,9 @@ Graph Digitizer turns curves in graph screenshots into data you can export as CS
 2. Set the axes and draw the pixel box. Add a curve, then click points on the graph or use **Auto-trace**.
 3. Choose **Download CSV** or **Copy for Excel**. Use **Save project** to keep a portable project file.
 
-## Help and feedback
+## Help
 
-Open **Help & feedback** for tracing instructions, or leave a suggestion in the [public GitHub feedback thread](https://github.com/zarvan18/graph-trace/issues/1).
+Open **Help** in Graph Digitizer for tracing instructions.
 
 ## Privacy and storage
 
