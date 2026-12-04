@@ -1,0 +1,3787 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph Trace</title>
+<style>
+:root {
+  color-scheme: light;
+  --ground: #ffffff;
+  --panel: #ffffff;
+  --panel-2: #ffffff;
+  --stage: #ffffff;
+  --ink: #000000;
+  --ink-2: var(--ink);
+  --ink-3: var(--ink);
+  --line: #dddddd;
+  --line-2: #c8c8c8;
+  --accent: #000000;
+  --accent-soft: #f2f2f2;
+  --good: var(--ink);
+  --good-soft: var(--panel);
+  --warn: var(--ink);
+  --warn-soft: var(--panel);
+  --bad: var(--ink);
+  --bad-soft: var(--panel);
+  --shadow: 0 2px 6px #00000011, 0 14px 32px #00000017;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  background:var(--ground);
+  color:var(--ink);
+  font-family:var(--sans);
+  font-size:13.5px;
+  line-height:1.45;
+  -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+
+.lbl{
+  font-family:var(--sans);
+  font-weight:600;text-transform:uppercase;letter-spacing:.09em;font-size:11px;
+  color:var(--ink-3);
+}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* ---------- shell ---------- */
+.app{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+
+.topbar{
+  flex:0 0 auto;height:54px;display:flex;align-items:center;gap:16px;
+  padding:0 14px;background:var(--panel);border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:baseline;gap:9px;min-width:0}
+.brand h1{
+  margin:0;font-family:var(--sans);
+  font-weight:700;font-size:17px;letter-spacing:.055em;text-transform:uppercase;white-space:nowrap;
+}
+.brand .sub{font-size:11.5px;color:var(--ink-3);white-space:nowrap}
+.topbar .spacer{flex:1}
+.filename{
+  font-family:var(--mono);font-size:11.5px;color:var(--ink-2);
+  max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.dims{
+  font-size:11px;color:var(--ink-3);white-space:nowrap;
+  padding:1px 6px;border:1px solid var(--line);border-radius:4px;
+}
+.dims:empty{display:none}
+.saved{color:var(--good);white-space:nowrap;cursor:help}
+.saved:empty{display:none}
+.saved.offtag{color:var(--warn)}
+
+/* ---------- sheet tabs ---------- */
+.tabs{
+  flex:0 0 auto;display:flex;align-items:flex-end;gap:2px;
+  padding:0 10px;background:var(--panel-2);border-bottom:1px solid var(--line);
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+}
+.tab{
+  display:flex;align-items:center;gap:7px;flex:0 0 auto;max-width:230px;
+  height:31px;padding:0 6px 0 11px;cursor:pointer;
+  border:1px solid transparent;border-bottom:0;
+  border-radius:6px 6px 0 0;color:var(--ink-3);font-size:12.5px;
+  position:relative;top:1px;
+}
+.tab:hover{background:var(--panel);color:var(--ink-2)}
+.tab.on{
+  background:var(--panel);border-color:var(--line);color:var(--ink);font-weight:500;
+  box-shadow:0 -1px 0 var(--accent) inset, 0 2px 0 var(--panel);
+}
+.tab .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab .ct{font-family:var(--mono);font-size:10.5px;color:var(--ink-3)}
+.tab .tabname{
+  height:21px;width:132px;padding:0 5px;font-size:12.5px;
+  background:var(--panel);border:1px solid var(--accent);border-radius:4px;
+  font-family:var(--sans);
+}
+.tab .tabname:focus{outline:none;box-shadow:0 0 0 2px var(--accent-soft)}
+.tab .x{
+  flex:0 0 auto;width:17px;height:17px;line-height:15px;text-align:center;border-radius:4px;
+  border:0;background:transparent;color:var(--ink-3);cursor:pointer;font-size:13px;padding:0;
+  opacity:0;transition:opacity .12s;
+}
+.tab:hover .x,.tab.on .x{opacity:1}
+.tab .x:hover{background:var(--bad-soft);color:var(--bad)}
+.tabadd{
+  flex:0 0 auto;height:26px;margin-bottom:3px;padding:0 10px;
+  border:1px dashed var(--line-2);background:transparent;color:var(--ink-3);
+  border-radius:6px;cursor:pointer;font-size:12.5px;white-space:nowrap;
+}
+.tabadd:hover{border-style:solid;border-color:var(--accent);color:var(--accent)}
+.tabs:empty{display:none}
+
+.body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 330px}
+.left{min-width:0;min-height:0;display:flex;flex-direction:column}
+
+/* ---------- stage ---------- */
+.stage{
+  flex:1;min-height:0;position:relative;overflow:hidden;
+  background:var(--stage);
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:22px 22px;
+}
+#cv{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.stage.panning #cv{cursor:grab}
+.stage.panning.dragging #cv{cursor:grabbing}
+.stage.picking #cv{cursor:cell}
+.stage.boxing #cv{cursor:default}
+.stage.dropping::after{
+  content:"";position:absolute;inset:10px;border:2px dashed var(--accent);border-radius:6px;
+  background:var(--accent-soft);pointer-events:none;
+}
+
+.empty{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;
+}
+.empty-card{
+  max-width:430px;text-align:center;background:var(--panel);border:1px solid var(--line);
+  border-radius:8px;padding:26px 28px;box-shadow:var(--shadow);
+}
+.empty-card h2{margin:0 0 8px;font-family:var(--sans);font-size:19px;letter-spacing:.03em;text-transform:uppercase}
+.empty-card p{margin:0 0 16px;color:var(--ink-2);font-size:13px}
+.empty-card kbd{
+  font-family:var(--mono);font-size:11px;background:var(--panel-2);
+  border:1px solid var(--line-2);border-bottom-width:2px;border-radius:4px;padding:1px 5px;color:var(--ink)
+}
+
+.stagebar{
+  position:absolute;left:10px;top:10px;display:flex;gap:6px;align-items:center;
+  background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:4px;box-shadow:var(--shadow);
+}
+.readout{
+  position:absolute;left:10px;bottom:10px;
+  background:var(--panel);border:1px solid var(--line);border-radius:7px;
+  padding:6px 10px;box-shadow:var(--shadow);
+  font-family:var(--mono);font-size:11.5px;font-variant-numeric:tabular-nums;
+  color:var(--ink-2);white-space:pre;min-width:186px;pointer-events:none;
+}
+.readout b{color:var(--ink);font-weight:500}
+
+.loupe{
+  position:absolute;right:10px;top:10px;width:152px;
+  background:var(--panel);border:1px solid var(--line);border-radius:7px;
+  box-shadow:var(--shadow);overflow:hidden;pointer-events:none;
+}
+.loupe canvas{display:block;width:150px;height:150px;background:var(--panel-2)}
+.loupe .cap{
+  padding:3px 7px 4px;border-top:1px solid var(--line);
+  font-family:var(--sans);font-size:10px;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--ink-3);text-align:center;
+}
+.loupe.off{display:none}
+
+/* ---------- ledger ---------- */
+.ledger{
+  flex:0 0 auto;height:236px;min-height:0;display:flex;flex-direction:column;
+  background:var(--panel);border-top:1px solid var(--line);position:relative;
+}
+.ledger.collapsed{height:40px}
+.grip{
+  position:absolute;top:-3px;left:0;right:0;height:7px;cursor:ns-resize;z-index:3;
+}
+.grip:hover::after{
+  content:"";position:absolute;left:50%;top:2px;width:44px;height:3px;margin-left:-22px;
+  border-radius:2px;background:var(--line-2);
+}
+.ledger-head{
+  flex:0 0 auto;height:39px;display:flex;align-items:center;gap:10px;padding:0 12px;
+  border-bottom:1px solid var(--line);
+}
+.ledger-head .count{font-family:var(--mono);font-size:11.5px;color:var(--ink-3);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.gapwarn{color:var(--warn);font-family:var(--sans)}
+.valstag{font-family:var(--sans);color:var(--ink-2)}
+.valstag.fit{color:var(--accent);font-weight:500}
+.seg button.warn{color:var(--warn)}
+.seg button.warn.on{background:var(--warn-soft);color:var(--warn)}
+.ledger-body{flex:1;min-height:0;overflow:auto}
+.ledger.collapsed .ledger-body{display:none}
+
+table{border-collapse:separate;border-spacing:0;font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums}
+thead th{
+  position:sticky;top:0;z-index:2;background:var(--panel-2);
+  font-family:var(--sans);font-weight:600;font-size:10.5px;
+  letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);
+  text-align:right;padding:6px 12px;border-bottom:1px solid var(--line-2);white-space:nowrap;
+}
+thead th.idx{text-align:left}
+thead th span.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}
+tbody td{padding:2px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+tbody td.idx{text-align:left;color:var(--ink-3);font-size:11px;position:sticky;left:0;background:var(--panel)}
+tbody tr:hover td{background:var(--accent-soft)}
+tbody tr:hover td.idx{background:var(--accent-soft)}
+tbody td.blank{color:var(--ink-3)}
+.tbl-empty{padding:22px 14px;color:var(--ink-3);font-size:12.5px}
+
+/* ---------- rail ---------- */
+.rail{
+  border-left:1px solid var(--line);background:var(--panel);
+  overflow-y:auto;min-height:0;display:flex;flex-direction:column;
+}
+.card{border-bottom:1px solid var(--line);padding:13px 14px 15px}
+.card-head{display:flex;align-items:center;gap:8px;margin-bottom:11px}
+.card-head .lbl{flex:1}
+
+.row{display:flex;align-items:center;gap:7px}
+.row + .row{margin-top:7px}
+
+.pill{
+  font-family:var(--sans);font-size:10px;font-weight:600;
+  letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:20px;white-space:nowrap;
+  border:1px solid var(--line-2);
+}
+.pill.good{color:var(--good);background:var(--good-soft)}
+.pill.warn{color:var(--warn);background:var(--warn-soft)}
+.pill.bad{color:var(--bad);background:var(--bad-soft)}
+
+/* controls */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  height:28px;padding:0 10px;border-radius:6px;cursor:pointer;
+  background:var(--panel);color:var(--ink);border:1px solid var(--line-2);
+  font-size:12.5px;font-weight:500;white-space:nowrap;
+  transition:background .12s, border-color .12s;
+}
+.btn:hover{background:var(--panel-2);border-color:var(--ink-3)}
+.btn:active{transform:translateY(.5px)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn[disabled]:hover{background:var(--panel);border-color:var(--line-2)}
+.btn.primary{background:var(--panel);border-color:var(--ink);color:var(--ink);font-weight:650}
+.btn.primary:hover{background:var(--accent-soft);border-color:var(--ink)}
+.btn.sm{height:24px;padding:0 8px;font-size:11.5px}
+.btn.icon{width:28px;padding:0}
+.btn.on,.btn.on:hover{background:var(--accent-soft);border-color:var(--ink);color:var(--ink)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--ink-3)}
+.btn.ghost:hover{background:var(--panel-2);color:var(--ink);border-color:transparent}
+.btn.set{min-width:52px}
+.btn.set.done{color:var(--good);border-color:var(--good)}
+
+input[type=text],input[type=number]{
+  height:28px;min-width:0;padding:0 8px;border-radius:6px;
+  background:var(--panel-2);border:1px solid var(--line-2);
+  font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums;
+}
+input[type=text].name{font-family:var(--sans);font-size:12.5px}
+input:focus{outline:none;border-color:var(--accent);background:var(--panel);box-shadow:0 0 0 3px var(--accent-soft)}
+
+.check{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px;color:var(--ink-2);user-select:none}
+.check input{accent-color:var(--accent);width:14px;height:14px;margin:0}
+
+.axis-grid{display:grid;grid-template-columns:auto 52px minmax(0,1fr);gap:6px 8px;align-items:center}
+.axis-grid .tag{font-family:var(--mono);font-size:12px;color:var(--ink-2);white-space:nowrap}
+.axis-grid .tag i{font-style:normal;color:var(--ink-3);font-size:10px}
+.axis-grid .tag em{font-style:normal;color:var(--ink-3);font-size:10px;margin-left:4px}
+.flipwarn{display:flex;gap:9px;align-items:center;margin-top:10px;padding:8px 9px;border-radius:7px;
+  background:var(--warn-soft);color:var(--warn);font-size:11.5px;line-height:1.5}
+.flipwarn span{flex:1}
+.flipwarn strong{font-weight:600}
+.flipwarn .btn{flex:0 0 auto;color:var(--warn);border-color:var(--warn)}
+.axis-sep{height:1px;background:var(--line);grid-column:1/-1;margin:4px 0}
+
+.note{font-size:11.5px;color:var(--ink-3);line-height:1.4;margin-top:9px}
+.note strong{color:var(--ink-2);font-weight:500}
+
+/* curve list */
+.curves{display:flex;flex-direction:column;gap:5px}
+.curve{
+  display:flex;align-items:center;gap:7px;padding:5px 6px 5px 5px;border-radius:7px;
+  border:1px solid transparent;background:var(--panel-2);cursor:pointer;
+}
+.curve:hover{border-color:var(--line-2)}
+.curve.active{border-color:var(--accent);background:var(--accent-soft)}
+.swatch{
+  flex:0 0 auto;width:16px;height:16px;border-radius:4px;border:1px solid rgba(0,0,0,.18);
+  cursor:pointer;position:relative;
+}
+.curve.hidden .swatch{opacity:.28}
+
+/* colour picker: 5 across x 3 down, opens on hover over the swatch */
+.swwrap{position:relative;flex:0 0 auto;display:flex;align-items:center}
+.palette{
+  display:none;position:absolute;top:calc(100% + 5px);left:-4px;z-index:20;
+  grid-template-columns:repeat(5,20px);gap:4px;padding:7px;
+  background:var(--panel);border:1px solid var(--line-2);border-radius:7px;
+  box-shadow:var(--shadow);
+}
+.palette::before{content:"";position:absolute;left:0;right:0;top:-7px;height:7px}
+.swwrap:hover .palette,.swwrap:focus-within .palette{display:grid}
+.palette .chip{
+  width:20px;height:20px;border-radius:4px;cursor:pointer;padding:0;
+  border:1px solid rgba(0,0,0,.22);
+}
+.palette .chip:hover{transform:scale(1.16)}
+.palette .chip.on{box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--ink)}
+.curve.hidden input.name{text-decoration:line-through;color:var(--ink-3)}
+.curve input.name{flex:1;min-width:0;height:24px;background:transparent;border-color:transparent;padding:0 5px}
+.curve input.name:hover{border-color:var(--line-2);background:var(--panel)}
+.curve .n{font-family:var(--mono);font-size:11px;color:var(--ink-3);min-width:26px;text-align:right}
+.curve .acts{display:flex;gap:1px;opacity:0;transition:opacity .12s}
+.curve:hover .acts,.curve.active .acts{opacity:1}
+.curve .acts .btn{width:22px;height:22px;padding:0;border-color:transparent;background:transparent;color:var(--ink-3)}
+.curve .acts .btn:hover{background:var(--panel);border-color:var(--line-2);color:var(--ink)}
+
+/* colour-trace + trendline pickers inside a curve row */
+.curve{flex-wrap:wrap}
+.tracerow{flex:1 1 100%;display:flex;gap:5px;align-items:center;margin:6px 0 0 23px;min-width:0}
+.tracerow.row2{margin-top:4px}
+.tracerow .btn{flex:0 0 auto;white-space:nowrap}
+.tracerow .eyedrop{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tracerow .auto{flex:0 0 auto}
+.tracecol{
+  flex:0 0 auto;width:20px;height:20px;border-radius:4px;
+  border:1px solid var(--line-2);
+}
+.tracecol[hidden]{display:none}
+.tracetol{width:48px;height:24px;text-align:right}
+.brush{width:52px;height:24px;text-align:right}
+.tracestep{width:44px;height:24px;text-align:right}
+.tracestep:disabled{opacity:.4}
+.check.shared{font-size:11.5px;line-height:1.3}
+.pennote{margin-left:23px}
+.tracemode{
+  flex:1;min-width:0;height:24px;border-radius:5px;padding:0 4px;
+  background:var(--panel-2);border:1px solid var(--line-2);
+  font-size:11px;color:var(--ink-2);cursor:pointer;
+}
+.tracemode:hover{border-color:var(--ink-3);color:var(--ink)}
+.fitrow{flex:1 1 100%;display:flex;gap:5px;margin:5px 0 0 23px}
+.fitsel{
+  flex:1;min-width:0;height:24px;border-radius:5px;padding:0 4px;
+  background:var(--panel-2);border:1px solid var(--line-2);
+  font-size:11.5px;color:var(--ink-2);cursor:pointer;
+}
+.fitsel:hover{border-color:var(--ink-3);color:var(--ink)}
+.fitnum{width:52px;height:24px;text-align:right}
+.fiteq{
+  flex:1 1 100%;margin:4px 0 1px 23px;
+  font-family:var(--mono);font-size:10.5px;color:var(--ink-3);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.fiteq:empty{display:none}
+.fiteq b{color:var(--ink-2);font-weight:500}
+
+.seg{display:flex;background:var(--panel-2);border:1px solid var(--line-2);border-radius:6px;padding:2px;gap:2px}
+.seg button{
+  flex:1;height:24px;border:0;background:transparent;border-radius:4px;cursor:pointer;
+  font-size:12px;font-weight:500;color:var(--ink-2);
+}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:600}
+
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:11.5px;color:var(--ink-3);align-items:baseline}
+.keys kbd{
+  font-family:var(--mono);font-size:10.5px;background:var(--panel-2);
+  border:1px solid var(--line-2);border-radius:4px;padding:1px 5px;color:var(--ink-2);white-space:nowrap;
+}
+
+.fallback{padding:10px 12px;border-top:1px solid var(--line);background:var(--panel-2)}
+.fallback textarea{
+  width:100%;height:74px;resize:vertical;border-radius:6px;border:1px solid var(--line-2);
+  background:var(--panel);padding:7px;font-family:var(--mono);font-size:11px;white-space:pre;
+}
+.fallback.off{display:none}
+
+.ctxmenu{
+  position:fixed;z-index:60;min-width:158px;padding:4px;
+  background:var(--panel);border:1px solid var(--line-2);border-radius:8px;
+  box-shadow:var(--shadow);display:flex;flex-direction:column;gap:1px;
+}
+.ctxmenu[hidden]{display:none}
+.ctxmenu button{
+  text-align:left;padding:6px 10px;border:0;border-radius:5px;cursor:pointer;
+  background:transparent;color:var(--ink);font-size:12.5px;white-space:nowrap;
+}
+.ctxmenu button:hover{background:var(--accent-soft);color:var(--accent)}
+.ctxmenu button.danger:hover{background:var(--bad-soft);color:var(--bad)}
+
+.toast{
+  position:fixed;left:50%;bottom:24px;transform:translate(-50%,14px);
+  background:var(--panel);color:var(--ink);border:1px solid var(--ink);padding:8px 16px;border-radius:22px;
+  font-size:12.5px;font-weight:500;box-shadow:var(--shadow);
+  opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:50;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (prefers-reduced-motion: reduce){*{transition-duration:.01ms !important}}
+
+@media (max-width:930px){
+  body{overflow:auto}
+  .app{height:auto;min-height:100dvh}
+  .topbar{height:auto;flex-wrap:wrap;padding:8px 12px;row-gap:6px}
+  .brand{flex:1 1 100%}
+  .topbar .spacer{display:none}
+  .filename{flex:1;max-width:none;text-align:right}
+  .body{grid-template-columns:1fr;grid-template-rows:auto auto}
+  .stage{height:56vh;flex:0 0 auto}
+  #cv{touch-action:pan-y}
+  .rail{border-left:0;border-top:1px solid var(--line);overflow:visible}
+  .loupe{width:112px}
+  .loupe canvas{width:110px;height:110px}
+}
+body { font-family: var(--sans); font-size: 14px; }
+[hidden] { display: none !important; }
+.lbl, .pill, .loupe .cap, thead th { font-family: var(--sans); }
+.mono, .filename, .tab .ct, .readout, .ledger-head .count, .axis-grid .tag,
+.fiteq, .keys kbd, .empty-card kbd, table, .fallback textarea,
+input[type=text], input[type=number] { font-family: var(--mono); }
+input[type=text].name, .tab .tabname, .gapwarn, .valstag { font-family: var(--sans); }
+.app { background: var(--ground); }
+.topbar {
+  height: auto; min-height: 66px; gap: 14px; padding: 12px 22px;
+}
+.brand { gap: 11px; align-items: center; flex: 1; }
+.brand h1 { font: 650 22px/1.05 var(--sans); letter-spacing: -.04em; text-transform: none; }
+.brand .sub { margin-top: 3px; display: block; font-size: 11px; }
+.brand-mark {
+  display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px;
+  border: 1px solid var(--ink); border-radius: 10px; background: var(--panel); color: var(--ink);
+}
+.brand-mark::before { content: "↗"; font-size: 25px; line-height: 1; font-weight: 500; }
+.project-actions { display: flex; align-items: center; gap: 8px; }
+.topbar .btn { min-height: 32px; }
+.topbar .btn.ghost.on { border-color: var(--ink); background: var(--accent-soft); }
+.tabs { align-items: center; gap: 6px; min-height: 44px; padding: 5px 22px; }
+.tab { top: 0; height: 31px; border: 1px solid transparent; border-radius: 7px; }
+.tab.on { background: var(--panel); border-color: var(--line-2); box-shadow: 0 1px 2px #0001; }
+.tab:hover .x, .tab:focus-within .x { opacity: 1; }
+.tabadd { border-style: solid; margin: 0 0 0 3px; }
+.body { grid-template-columns: minmax(0, 1fr) clamp(318px, 28vw, 390px); gap: 14px; padding: 14px; }
+.left { gap: 12px; }
+.workspace {
+  flex: 1 1 0; min-height: 0; display: flex; flex-direction: column;
+  border: 1px solid var(--line); border-radius: 13px; overflow: hidden; background: var(--panel);
+}
+.workspace-head {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 9px; min-height: 49px; padding: 7px 12px 7px 15px;
+}
+.workspace-info { display: flex; align-items: center; flex: 1; min-width: 0; gap: 10px; }
+.workspace-title { font-weight: 650; font-size: 14px; white-space: nowrap; }
+.filename { min-width: 0; max-width: 190px; }
+.filename:empty { display: none; }
+.workspace-head .btn { min-height: 29px; }
+.stage {
+  border-top: 1px solid var(--line); background-color: var(--stage);
+  background-image: none;
+}
+.stagebar { padding: 5px; border-radius: 9px; left: 12px; top: 12px; }
+.stagebar .btn, .ledger-head .btn { min-height: 28px; }
+.readout { left: 12px; bottom: 12px; min-width: 0; }
+.stage:not(.has-image) .stagebar, .stage:not(.has-image) .readout,
+.stage:not(.has-image) .loupe { visibility: hidden; }
+.empty { padding: 14px; }
+.empty-card {
+  width: min(100%, 480px); max-width: none; padding: clamp(16px, 4vh, 38px) clamp(16px, 6vw, 46px);
+  border-radius: 16px; box-shadow: var(--shadow);
+}
+.empty-icon {
+  display: grid; place-items: center; margin: 0 auto 12px; width: 42px; height: 42px;
+  border-radius: 11px; background: var(--accent-soft); color: var(--accent); font-size: 24px;
+}
+.empty-card h2 { font: 650 clamp(22px, 3vw, 34px)/1.12 var(--sans); letter-spacing: -.042em; text-transform: none; }
+.empty-card p { max-width: 30ch; margin: 0 auto 19px; }
+.empty-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.empty-actions .btn { min-height: 35px; }
+.ledger { height: clamp(155px, 25vh, 260px); border: 1px solid var(--line); border-radius: 13px; }
+.ledger.collapsed { height: 48px; }
+.ledger-head { flex-wrap: wrap; gap: 7px; height: auto; min-height: 46px; padding: 6px 12px; }
+.ledger-head .count { flex: 1 1 72px; }
+.ledger.collapsed .ledger-head { border: 0; }
+.ledger-body { border-radius: 0 0 13px 13px; }
+thead th { padding: 8px 12px; }
+tbody td { padding: 4px 12px; }
+tbody tr:nth-child(even) td { background: var(--panel-2); }
+tbody tr:hover td { background: var(--accent-soft); }
+.rail { gap: 10px; padding-right: 3px; border: 0; background: transparent; }
+.card { flex: 0 0 auto; border: 1px solid var(--line); background: var(--panel); border-radius: 13px; padding: 14px; }
+.card-head { justify-content: space-between; }
+.card-title { margin: 0; font-size: 14px; font-weight: 650; letter-spacing: -.015em; }
+.card details summary { cursor: pointer; font-weight: 600; color: var(--ink-2); }
+.card details > :first-child + * { margin-top: 10px; }
+.note { font-size: 12px; }
+.btn, input[type=text], input[type=number] { border-radius: 7px; }
+.axis-grid { grid-template-columns: auto 55px minmax(0, 1fr); }
+.axis-grid .tag em { white-space: nowrap; }
+.curve:focus-within .acts { opacity: 1; }
+.btn[aria-expanded="false"] { color: var(--ink-2); }
+@media (max-width: 930px) {
+  .topbar { flex-wrap: wrap; padding: 10px 14px; }
+  .brand { flex: 1 1 auto; }
+  .tabs { padding-inline: 12px; }
+  .body { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 10px; }
+  .left { gap: 10px; }
+  .stage { height: clamp(230px, 50vh, 500px); flex: 0 0 auto; }
+  .rail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; overflow: visible; padding: 0; }
+}
+@media (max-width: 570px) {
+  .brand { flex-basis: 100%; }
+  .topbar .saved { margin-left: auto; }
+  .project-actions { flex-wrap: wrap; gap: 5px; }
+  .workspace-head, .workspace-info { flex-wrap: wrap; }
+  .workspace-info { flex-basis: 100%; }
+  .workspace-info .filename { max-width: 45%; }
+  .stage { height: max(250px, 48vh); }
+  .rail { grid-template-columns: minmax(0, 1fr); }
+  .ledger.collapsed { height: auto; }
+  .ledger-head { padding-inline: 8px; gap: 5px; }
+}
+@media (max-height: 610px) and (min-width: 931px) {
+  .ledger { height: 126px; }
+  .empty-card { padding-block: 14px; }
+  .empty-icon { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div><h1>Graph Trace</h1><span class="sub">Curve digitizer</span></div>
+    </div>
+    <span class="saved lbl" id="savedTag" role="status"></span>
+    <div class="project-actions">
+      <button class="btn" id="btnOpenProj">Open project</button>
+      <button class="btn primary" id="btnSaveProj">Save project</button>
+      <button class="btn ghost sm" id="btnReset" title="Erase all sheets, images, calibration and points">Reset all</button>
+    </div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <input type="file" id="fileProj" accept=".json,application/json" hidden>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="Sheets"></nav>
+
+  <div class="body">
+    <main class="left">
+      <section class="workspace" aria-labelledby="workspaceTitle">
+        <div class="workspace-head">
+          <div class="workspace-info">
+            <span class="workspace-title" id="workspaceTitle">Graph image</span>
+            <span class="filename" id="fileName"></span>
+            <span class="dims mono" id="imgDims"></span>
+          </div>
+          <span class="pill warn" id="axisPill">Axes not set</span>
+          <button class="btn" id="btnOpen">Open image</button>
+        </div>
+        <div class="stage" id="stage">
+        <canvas id="cv"></canvas>
+
+        <div class="stagebar">
+          <button class="btn icon sm" id="btnZoomOut" title="Zoom out">&minus;</button>
+          <span class="mono" id="zoomLbl" style="font-size:11.5px;min-width:44px;text-align:center;color:var(--ink-2)">100%</span>
+          <button class="btn icon sm" id="btnZoomIn" title="Zoom in">+</button>
+          <button class="btn sm" id="btnFit" title="Fit image to view">Fit</button>
+          <button class="btn sm" id="btnPan" title="Pan mode — or just hold Space and drag">Pan</button>
+        </div>
+
+        <div class="readout mono" id="readout">move over the image</div>
+
+        <div class="loupe off" id="loupe">
+          <canvas id="loupeCv" width="150" height="150"></canvas>
+          <div class="cap" id="loupeCap">Loupe 10&times;</div>
+        </div>
+
+        <div class="empty" id="empty">
+          <div class="empty-card">
+            <span class="empty-icon" aria-hidden="true">↗</span>
+            <h2>Drop a graph image</h2>
+            <p>Paste or open an image, set the axes, then trace the curves you want to export.</p>
+            <div class="empty-actions">
+              <button class="btn primary" id="btnOpen2">Open image</button>
+              <button class="btn" id="btnSample">Try a sample</button>
+            </div>
+            <p class="note" id="privacyNote" style="margin:14px auto 0;max-width:none">Images and traced data stay in your browser.</p>
+          </div>
+        </div>
+        </div>
+      </section>
+
+      <div class="ledger" id="ledger">
+        <div class="grip" id="grip"></div>
+        <div class="ledger-head">
+          <span class="workspace-title">Data</span>
+          <span class="count" id="rowCount">No points yet</span>
+          <button class="btn sm" id="btnCsv">Copy CSV</button>
+          <button class="btn sm" id="btnDownloadCsv">Download CSV</button>
+          <button class="btn primary sm" id="btnTsv">Copy for Excel</button>
+          <button class="btn ghost sm icon" id="btnLedger" aria-expanded="true" aria-controls="ledgerBody" aria-label="Collapse table" title="Collapse table">&#9662;</button>
+        </div>
+        <div class="ledger-body" id="ledgerBody">
+          <div class="tbl-empty">Click along a curve on the image to start collecting points.</div>
+        </div>
+        <div class="fallback off" id="fallback">
+          <div class="row" style="margin-bottom:5px">
+            <span class="lbl" style="flex:1">Text selected. Press <kbd data-mod>Ctrl</kbd>+<kbd>C</kbd> to copy.</span>
+            <button class="btn ghost sm" id="btnFbHide">Hide</button>
+          </div>
+          <textarea id="fallbackTa" readonly></textarea>
+        </div>
+      </div>
+    </main>
+
+    <aside class="rail" aria-label="Digitizer settings">
+      <!-- AXES -->
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">Axis calibration</h2>
+          <button class="btn ghost sm" id="btnClearCal">Clear</button>
+        </div>
+        <div class="row" style="margin-bottom:11px">
+          <button class="btn" id="btnBox" style="flex:1">Draw calibration box</button>
+        </div>
+        <div class="axis-grid">
+          <span class="tag" data-tag="x1">X<i>1</i><em></em></span>
+          <button class="btn sm set" data-pick="x1">Set</button>
+          <input type="text" inputmode="decimal" data-val="x1" aria-label="Value at X1" placeholder="Value at X1">
+
+          <span class="tag" data-tag="x2">X<i>2</i><em></em></span>
+          <button class="btn sm set" data-pick="x2">Set</button>
+          <input type="text" inputmode="decimal" data-val="x2" aria-label="Value at X2" placeholder="Value at X2">
+
+          <div class="axis-sep"></div>
+
+          <span class="tag" data-tag="y1">Y<i>1</i><em></em></span>
+          <button class="btn sm set" data-pick="y1">Set</button>
+          <input type="text" inputmode="decimal" data-val="y1" aria-label="Value at Y1" placeholder="Value at Y1">
+
+          <span class="tag" data-tag="y2">Y<i>2</i><em></em></span>
+          <button class="btn sm set" data-pick="y2">Set</button>
+          <input type="text" inputmode="decimal" data-val="y2" aria-label="Value at Y2" placeholder="Value at Y2">
+        </div>
+        <div class="flipwarn" id="flipWarn" hidden>
+          <span></span><button class="btn sm" id="btnFlipY">Swap</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <label class="check"><input type="checkbox" id="logX"> Log X</label>
+          <label class="check"><input type="checkbox" id="logY"> Log Y</label>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <span class="lbl" style="flex:1">Gridline every</span>
+          <input type="text" inputmode="decimal" id="gridX" aria-label="X gridline spacing" placeholder="X" style="width:58px;text-align:right">
+          <input type="text" inputmode="decimal" id="gridY" aria-label="Y gridline spacing" placeholder="Y" style="width:58px;text-align:right">
+        </div>
+        <div class="note">Use <strong>Set</strong> to mark two known positions per axis, then enter their values. The grid overlay helps you check their alignment.</div>
+      </section>
+
+      <!-- RESOLUTION -->
+      <section class="card">
+        <div class="card-head"><h2 class="card-title">Pixel calibration</h2></div>
+        <div class="seg" id="resMode">
+          <button data-res="px" class="on">Per pixel</button>
+          <button data-res="n">Fixed count</button>
+        </div>
+        <div class="row" style="margin-top:9px" id="rowPxBox">
+          <button class="btn" id="btnPxBox" style="flex:1">Draw pixel box</button>
+        </div>
+        <div class="row" style="margin-top:9px" id="rowStep">
+          <span class="lbl" style="flex:1">One point every</span>
+          <input type="number" id="pxStep" min="0.5" max="500" step="0.5" value="1" style="width:70px;text-align:right">
+          <span class="lbl">px</span>
+        </div>
+        <div class="row" style="margin-top:9px" id="rowN">
+          <span class="lbl" style="flex:1">Points per curve</span>
+          <input type="number" id="nPts" min="2" max="5000" step="1" value="100" style="width:70px;text-align:right">
+        </div>
+        <div class="note" id="resNote"></div>
+      </section>
+
+      <!-- CURVES -->
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">Curves</h2>
+          <button class="btn sm" id="btnAddCurve">+ Add curve</button>
+        </div>
+        <div class="curves" id="curves"></div>
+        <div class="note" id="curvesNote"></div>
+      </section>
+
+      <!-- OUTPUT -->
+      <section class="card">
+        <div class="card-head"><h2 class="card-title">Table output</h2></div>
+        <div class="seg" id="outMode">
+          <button data-mode="raw" class="on">Clicked points</button>
+          <button data-mode="even">Even spacing</button>
+        </div>
+        <div class="row" style="margin-top:9px">
+          <span class="lbl" style="flex:0 0 auto;margin-right:8px">Values</span>
+          <div class="seg" id="valMode" style="flex:1">
+            <button data-val="clicked" class="on">Clicked</button>
+            <button data-val="fit">Trendline</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:9px" id="rowShared">
+          <label class="check"><input type="checkbox" id="sharedX" checked> One shared X column for all curves</label>
+        </div>
+        <div class="note" id="outNote"></div>
+      </section>
+
+      <section class="card">
+        <details>
+          <summary>Keyboard shortcuts</summary>
+          <div class="keys">
+          <kbd data-mod>Ctrl</kbd> <span>+ V &mdash; paste a screenshot</span>
+          <kbd>Wheel</kbd> <span>zoom at the cursor</span>
+          <kbd>Space</kbd> <span>+ drag &mdash; pan</span>
+          <kbd data-mod>Ctrl</kbd> <span>+ drag a point &mdash; move it</span>
+          <kbd>Alt</kbd> <span>+ click a point &mdash; delete</span>
+          <kbd data-mod>Ctrl</kbd> <span>+ Z &mdash; undo</span>
+          <kbd>Esc</kbd> <span>cancel the active tool</span>
+          </div>
+        </details>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div class="ctxmenu" id="tabMenu" hidden>
+  <button data-a="rename">Rename&hellip;</button>
+  <button data-a="dup">Duplicate sheet</button>
+  <button data-a="close" class="danger">Close sheet</button>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+
+var mac = /Mac|iPhone|iPad/.test(navigator.platform || '');
+document.querySelectorAll('[data-mod]').forEach(function(key){
+  key.textContent = mac ? '⌘' : 'Ctrl';
+});
+
+// 15 hues, shown 5 across × 3 down in the picker. Mid-saturation, so every one
+// of them stays legible against both the light and the dark ground.
+var COLORS =[
+  '#E0503A','#E97F1E','#E0A80F','#B8A61B','#7FA02A',
+  '#4E9B2F','#2FA07A','#16A0A0','#2E76D6','#3F55C4',
+  '#7A52D6','#A845C4','#D2418A','#8B6244','#5A6B66'
+];
+// Fresh curves walk the wheel instead of taking neighbours.
+var COLOR_ORDER=[0,8,5,2,11,7,12,4,10,1,6,13,9,3,14];
+
+var S = {
+  img:null, name:'', blob:null, needFit:false,
+  scale:1, ox:0, oy:0,
+  series:[], active:null, seq:0,
+  docs:[], docIx:0, docSeq:0, dataUrl:null,
+  pxBox:null, adjust:null, gridX:'', gridY:'',
+  eyedrop:null, imgData:null, imgDataFor:null, paint:null,
+  cal:{x1:null,x2:null,y1:null,y2:null},
+  val:{x1:'',x2:'',y1:'',y2:''},
+  logX:false, logY:false,
+  pick:null,
+  panMode:false, spaceDown:false,
+  out:defaultOutput(),
+  undo:[],
+  cursor:null
+};
+
+function defaultOutput(){
+  return {mode:'raw', n:100, shared:true, resMode:'px', px:1, vals:'clicked'};
+}
+
+var $ = function(id){ return document.getElementById(id); };
+var stage=$('stage'), cv=$('cv'), ctx=cv.getContext('2d');
+var loupe=$('loupe'), lcv=$('loupeCv'), lctx=lcv.getContext('2d');
+var DPR=1;
+
+/* ---------------- geometry ---------------- */
+/* Positions are kept continuous, NOT snapped to the image pixel grid. The pixel
+   calibration is a visual aid for locating a click and for sizing the exported
+   rows; it deliberately does not quantise where a point may land. */
+function imgToScr(ix,iy){ return [ix*S.scale+S.ox, iy*S.scale+S.oy]; }
+function scrToImg(sx,sy){ return [(sx-S.ox)/S.scale, (sy-S.oy)/S.scale]; }
+
+function stagePos(e){
+  var r=cv.getBoundingClientRect();
+  return [e.clientX-r.left, e.clientY-r.top];
+}
+
+function fitView(){
+  if(!S.img) return;
+  var w=cv.clientWidth, h=cv.clientHeight;
+  if(w<2||h<2){ S.needFit=true; return; }
+  S.needFit=false;
+  var pad=22;
+  var s=Math.min((w-pad*2)/S.img.naturalWidth,(h-pad*2)/S.img.naturalHeight);
+  S.scale = s>0?s:1;
+  S.ox=(w-S.img.naturalWidth*S.scale)/2;
+  S.oy=(h-S.img.naturalHeight*S.scale)/2;
+}
+
+function zoomAt(sx,sy,factor){
+  if(!S.img) return;
+  var ns=Math.max(0.02,Math.min(80,S.scale*factor));
+  if(ns===S.scale) return;
+  var p=scrToImg(sx,sy);
+  S.scale=ns;
+  S.ox=sx-p[0]*S.scale;
+  S.oy=sy-p[1]*S.scale;
+  draw();
+}
+
+/* ---------------- calibration math ---------------- */
+function num(v){ var n=parseFloat(String(v).replace(/,/g,'')); return isFinite(n)?n:NaN; }
+
+function calState(){
+  var c=S.cal, v=S.val;
+  if(!c.x1||!c.x2||!c.y1||!c.y2) return {ok:false, cls:'warn', why:'Axes not set',
+    hint:'press <strong>Set</strong> on each of X₁, X₂, Y₁, Y₂ and click those spots on the image.'};
+  var x1=num(v.x1),x2=num(v.x2),y1=num(v.y1),y2=num(v.y2);
+  if(!isFinite(x1)||!isFinite(x2)||!isFinite(y1)||!isFinite(y2)) return {ok:false, cls:'warn', why:'Enter axis values',
+    hint:'type the number each reference point sits at, e.g. 0 and 7000.'};
+  if(x1===x2||y1===y2) return {ok:false, cls:'bad', why:'Values must differ',
+    hint:'X₁ and X₂ need different values, and so do Y₁ and Y₂.'};
+  if(Math.abs(c.x1.px-c.x2.px)<1) return {ok:false, cls:'bad', why:'X points too close',
+    hint:'X₁ and X₂ landed on the same column of pixels — re-set them further apart.'};
+  if(Math.abs(c.y1.py-c.y2.py)<1) return {ok:false, cls:'bad', why:'Y points too close',
+    hint:'Y₁ and Y₂ landed on the same row of pixels — re-set them further apart.'};
+  if(S.logX && (x1<=0||x2<=0)) return {ok:false, cls:'bad', why:'Log X needs +ve values',
+    hint:'a log axis cannot contain 0 or a negative number. Untick <strong>Log X</strong> if this axis is linear, or pick two positive X references.'};
+  if(S.logY && (y1<=0||y2<=0)) return {ok:false, cls:'bad', why:'Log Y needs +ve values',
+    hint:'a log axis cannot contain 0 or a negative number. Untick <strong>Log Y</strong> if this axis is linear, or pick two positive Y references.'};
+  return {ok:true, why:'Axes ready', cls:'good', x1:x1,x2:x2,y1:y1,y2:y2};
+}
+
+function pxToX(px){
+  var c=S.cal, st=calState(); if(!st.ok) return NaN;
+  var t=(px-c.x1.px)/(c.x2.px-c.x1.px);
+  if(S.logX){ var a=Math.log10(st.x1), b=Math.log10(st.x2); return Math.pow(10, a+t*(b-a)); }
+  return st.x1 + t*(st.x2-st.x1);
+}
+function pyToY(py){
+  var c=S.cal, st=calState(); if(!st.ok) return NaN;
+  var t=(py-c.y1.py)/(c.y2.py-c.y1.py);
+  if(S.logY){ var a=Math.log10(st.y1), b=Math.log10(st.y2); return Math.pow(10, a+t*(b-a)); }
+  return st.y1 + t*(st.y2-st.y1);
+}
+function yToPy(y){
+  var c=S.cal, st=calState(); if(!st.ok) return NaN;
+  var t;
+  if(S.logY){ if(y<=0) return NaN; var a=Math.log10(st.y1), b=Math.log10(st.y2); t=(Math.log10(y)-a)/(b-a); }
+  else t=(y-st.y1)/(st.y2-st.y1);
+  return c.y1.py + t*(c.y2.py-c.y1.py);
+}
+function xToPx(x){
+  var c=S.cal, st=calState(); if(!st.ok) return NaN;
+  var t;
+  if(S.logX){ if(x<=0) return NaN; var a=Math.log10(st.x1), b=Math.log10(st.x2); t=(Math.log10(x)-a)/(b-a); }
+  else t=(x-st.x1)/(st.x2-st.x1);
+  return c.x1.px + t*(c.x2.px-c.x1.px);
+}
+
+/* ---------------- colour tracing ----------------
+   Sample a curve's colour from the image, then walk it column by column. Where
+   several curves share a colour the walk is steered by the points already
+   clicked on that curve — start, end and a few in between are enough to tell it
+   which path to follow through a crossing.
+*/
+function imageData(){
+  if(!S.img) return null;
+  if(S.imgDataFor===S.img) return S.imgData;
+  var w=S.img.naturalWidth, h=S.img.naturalHeight;
+  try{
+    var oc=document.createElement('canvas');
+    oc.width=w; oc.height=h;
+    var octx=oc.getContext('2d',{willReadFrequently:true});
+    octx.drawImage(S.img,0,0);
+    S.imgData=octx.getImageData(0,0,w,h);
+  }catch(e){ S.imgData=null; }
+  S.imgDataFor=S.img;
+  return S.imgData;
+}
+
+/* The highlighter. Strokes are stored as geometry (so they survive save/load
+   and any zoom) and rasterised on demand into an alpha mask the tracer tests
+   against — a painted band is a hard boundary the walk cannot leave. */
+var MASKC={};
+function maskOf(s){
+  var m=s.trace&&s.trace.mask;
+  if(!S.img||!m||!m.strokes||!m.strokes.length) return null;
+  var key=s.id+':'+(m.ver||0)+':'+(m.r||20)+':'+S.img.naturalWidth;
+  if(MASKC.key===key) return MASKC.data;
+  var w=S.img.naturalWidth, h=S.img.naturalHeight;
+  try{
+    var oc=document.createElement('canvas'); oc.width=w; oc.height=h;
+    var x=oc.getContext('2d',{willReadFrequently:true});
+    x.strokeStyle='#fff'; x.fillStyle='#fff';
+    x.lineCap='round'; x.lineJoin='round'; x.lineWidth=(m.r||20)*2;
+    m.strokes.forEach(function(st){
+      if(!st.length) return;
+      if(st.length===1){ x.beginPath(); x.arc(st[0].x,st[0].y,(m.r||20),0,6.2832); x.fill(); return; }
+      x.beginPath();
+      for(var i=0;i<st.length;i++) i?x.lineTo(st[i].x,st[i].y):x.moveTo(st[i].x,st[i].y);
+      x.stroke();
+    });
+    MASKC.key=key; MASKC.data=x.getImageData(0,0,w,h);
+  }catch(e){ MASKC.key=key; MASKC.data=null; }
+  return MASKC.data;
+}
+function bumpMask(s){
+  if(!s.trace.mask) s.trace.mask={r:20, ver:0, strokes:[]};
+  s.trace.mask.ver=(s.trace.mask.ver||0)+1;
+}
+
+function sampleColor(px,py){
+  var d=imageData(); if(!d) return null;
+  var x=Math.round(px), y=Math.round(py);
+  if(x<0||y<0||x>=d.width||y>=d.height) return null;
+  var i=(y*d.width+x)*4;
+  return [d.data[i], d.data[i+1], d.data[i+2]];
+}
+
+// Expected y at column x, read off the points already clicked on this curve.
+function guideY(guides,x){
+  var n=guides.length;
+  if(!n) return null;
+  if(n===1) return guides[0].py;
+  if(x<=guides[0].px) return guides[0].py;
+  if(x>=guides[n-1].px) return guides[n-1].py;
+  var lo=0,hi=n-1;
+  while(hi-lo>1){ var m=(lo+hi)>>1; if(guides[m].px<=x) lo=m; else hi=m; }
+  var a=guides[lo], b=guides[hi];
+  if(b.px===a.px) return a.py;
+  return a.py+(x-a.px)*(b.py-a.py)/(b.px-a.px);
+}
+
+function autoTrace(s){
+  var d=imageData();
+  if(!d) return {err:'Could not read the image pixels.'};
+  var ab=axisBox();
+  if(!ab) return {err:'Draw the axis box first.'};
+  var rgb=s.trace&&s.trace.rgb;
+  if(!rgb) return {err:'Pick the curve colour first.'};
+  var tol=Math.max(5,Math.min(200,(s.trace&&s.trace.tol)||60));
+
+  var guides=sortedPts(s);
+  var markers = (s.trace&&s.trace.mode)==='markers';
+
+  /* Scan the whole plot, overspilling the axis box a little: a symbol sitting
+     on the box edge extends half its width past it, and measuring only the half
+     inside drags its centre inward. The guides steer the walk — they no longer
+     truncate it, so the trace runs to wherever the colour actually ends. */
+  var pad = markers ? 40 : 4;
+  var lo=Math.max(0, Math.floor(ab.l)-pad), hi=Math.min(d.width-1, Math.ceil(ab.r)+pad);
+  var yTop=Math.max(0, Math.floor(ab.t)-pad), yBot=Math.min(d.height-1, Math.ceil(ab.b)+pad);
+  // Point spacing for a line trace: the curve's own setting when it has one,
+  // otherwise the pixel calibration. Markers always scan every column, since
+  // the symbols are found by shape rather than sampled at intervals.
+  var every = (s.trace && s.trace.every) ? s.trace.every : Math.round(calStep());
+  var step = markers ? 1 : Math.max(1, Math.round(every));
+  var jump=Math.max(10, 6*step, (yBot-yTop)*0.05);  // how far it may move per step
+  var misses=0;
+
+  var mk = maskOf(s);                    // painted band, when one exists
+  function scanColumn(x){
+    var runs=[], st=-1, wsum=0, ysum=0, cnt=0;
+    for(var y=yTop; y<=yBot; y++){
+      var i=(y*d.width+x)*4;
+      if(mk && mk.data[i+3]===0){         // outside the highlight — not this curve
+        if(st>=0){ runs.push({y:ysum/wsum, h:cnt}); st=-1; }
+        continue;
+      }
+      var dr=d.data[i]-rgb[0], dg=d.data[i+1]-rgb[1], db=d.data[i+2]-rgb[2];
+      var dist=Math.sqrt(dr*dr+dg*dg+db*db);
+      if(dist<=tol && d.data[i+3]>128){
+        var w=1-0.75*(dist/tol);              // truer colour pulls the centre
+        if(st<0){ st=y; wsum=0; ysum=0; cnt=0; }
+        wsum+=w; ysum+=w*y; cnt++;
+      } else if(st>=0){
+        runs.push({y:ysum/wsum, h:cnt, y0:st, y1:y-1}); st=-1;
+      }
+    }
+    if(st>=0) runs.push({y:ysum/wsum, h:cnt, y0:st, y1:yBot});
+    return runs;
+  }
+
+  var gLo = guides.length ? guides[0].px : null;
+  var gHi = guides.length ? guides[guides.length-1].px : null;
+
+  /* Follow the curve outward from a known-good column. Starting at the far left
+     instead would judge the first columns against a guide value that has been
+     clamped to the end of the guide span — a bad prediction that gets the whole
+     run rejected, so the trace never reaches the ends. */
+  function walk(startX, dir, seedY){
+    var res=[], prevY=seedY, gap=0;
+    for(var x=startX; dir>0 ? x<=hi : x>=lo; x+=dir*step){
+      var runs=scanColumn(x);
+      if(!runs.length){ misses++; gap++; continue; }
+      var inSpan = gLo!=null && x>=gLo && x<=gHi;
+      var g = inSpan ? guideY(guides,x) : null;
+      var target = prevY==null ? (g==null?runs[0].y:g)
+                               : (g==null ? prevY : 0.6*prevY+0.4*g);
+      var best=null, bd=1e9;
+      for(var r=0;r<runs.length;r++){
+        var dd=Math.abs(runs[r].y-target);
+        if(dd<bd){ bd=dd; best=runs[r]; }
+      }
+      /* The limit is a rate, not an absolute: across a gap of unmatched columns
+         the curve may legitimately have moved much further, so the allowance
+         grows with the gap. Without this the walk can never re-acquire after a
+         break — it stalls on a stale prevY and rejects everything after it. */
+      var allowed = Math.min(yBot-yTop, jump*Math.max(1, gap+1));
+      if(best==null || (prevY!=null && bd>allowed)){ misses++; gap++; continue; }
+      res.push({px:x, py:best.y, h:best.h, y0:best.y0, y1:best.y1});
+      prevY=best.y; gap=0;
+    }
+    return res;
+  }
+
+  var startX=null, seedY=null;
+  if(guides.length){
+    var gx=Math.max(lo, Math.min(hi, Math.round(gLo)));
+    if(scanColumn(gx).length){ startX=gx; seedY=guides[0].py; }
+  }
+  if(startX==null){
+    // No guides, or the guides sit outside the highlighted band — begin at the
+    // first column that actually holds the colour.
+    for(var xx=lo; xx<=hi; xx++){
+      var rr=scanColumn(xx);
+      if(rr.length){ startX=xx; seedY=rr[0].y; break; }
+    }
+  }
+  if(startX==null) return {err:'No run of that colour found — widen the tolerance, or re-pick the colour on the curve itself.'};
+
+  var leftPart=walk(startX-step, -1, seedY); leftPart.reverse();
+  var cols=leftPart.concat(walk(startX, +1, seedY));
+  if(cols.length<2) return {err:'No run of that colour found — widen the tolerance, or re-pick the colour on the curve itself.'};
+
+  // Centres are measured from the whole symbol, then held inside the axis range.
+  var held=function(list){
+    return list.map(function(c){
+      var q=clampToBox([c.px,c.py]);
+      return {px:q[0], py:q[1]};
+    });
+  };
+  if(!markers){
+    /* Where the curve runs near-vertical — the drop at the start of a discharge
+       is the usual case — one column holds the whole fall. Reporting only its
+       centre loses the top of the curve, so those columns are emitted as the
+       full run: several Y at one X, ordered so they flow into the next column. */
+    var hh=cols.map(function(c){ return c.h; }).slice().sort(function(a,b){ return a-b; });
+    var med=hh[Math.floor(hh.length/2)]||1;
+    var steep=Math.max(6, med*2.5);
+    var out=[];
+    for(var ci2=0; ci2<cols.length; ci2++){
+      var cc=cols[ci2];
+      var span=(cc.y1-cc.y0);
+      if(cc.h>steep && span>=2){
+        var nb=cols[ci2+1]||cols[ci2-1]||null;
+        var topFirst = !nb || Math.abs(cc.y1-nb.py) < Math.abs(cc.y0-nb.py);
+        var n2=Math.max(2, Math.min(200, Math.round(span/step)));
+        for(var k3=0;k3<=n2;k3++){
+          var t3=topFirst ? k3/n2 : 1-k3/n2;
+          out.push({px:cc.px, py:cc.y0+t3*span});
+        }
+      } else {
+        out.push({px:cc.px, py:cc.py});
+      }
+    }
+    // "Patchy" means gaps inside the traced span, not the empty run-up to it.
+    var covered = cols.length*step;
+    var spanned = Math.max(1, cols[cols.length-1].px - cols[0].px);
+    return {pts:held(out), misses:misses, thin: covered < spanned*0.6};
+  }
+
+  /* Markers: the plotted symbols ARE the data, so return one point per symbol
+     instead of resampling the line between them. The connecting line has a
+     roughly constant thickness; a marker is a sustained bulge above it. */
+  var hs=cols.map(function(c){ return c.h; }).slice().sort(function(a,b){ return a-b; });
+  var med=hs[Math.floor(hs.length/2)]||1;
+
+  /* A scatter with no connecting line has no "line thickness" to bulge above —
+     every blob is already separate. Detect that by looking for breaks between
+     columns; where the colour comes in islands, each island is one marker. */
+  var groups=[], cur=[cols[0]];
+  for(var q2=1;q2<cols.length;q2++){
+    if(cols[q2].px-cols[q2-1].px <= step*2) cur.push(cols[q2]);
+    else { groups.push(cur); cur=[cols[q2]]; }
+  }
+  groups.push(cur);
+  if(groups.length>=3){
+    var gp=groups.map(function(gr){
+      var sx=0, sy=0, sw=0;
+      gr.forEach(function(cc2){ var w2=cc2.h||1; sx+=cc2.px*w2; sy+=cc2.py*w2; sw+=w2; });
+      return {px:sx/sw, py:sy/sw};
+    });
+    return {pts:held(gp), misses:misses, markers:gp.length, lineThickness:med, isolated:true};
+  }
+
+  /* Markers sitting ON a line. Threshold between the thinnest and thickest
+     column rather than against the median: where markers are large and closely
+     spaced they occupy most of the columns, so the median IS the marker and
+     nothing can ever exceed it. */
+  var hmin=hs[0], hmax=hs[hs.length-1];
+  if(hmax-hmin < 2) return {err:'No markers stood out from the line — the symbols look the same thickness as the line. Use Line mode instead.'};
+  var thr=hmin+0.45*(hmax-hmin);
+  var pts=[], i2=0;
+  while(i2<cols.length){
+    if(cols[i2].h>thr){
+      var j=i2, sx=0, sy=0, sw=0;
+      while(j<cols.length && cols[j].h>thr){
+        var wt=Math.max(0.01, cols[j].h-hmin); // weight by how much it bulges
+        sx+=cols[j].px*wt; sy+=cols[j].py*wt; sw+=wt;
+        j++;
+      }
+      if(sw>0 && (j-i2)>=2) pts.push({px:sx/sw, py:sy/sw});
+      i2=j;
+    } else i2++;
+  }
+  if(pts.length<2) return {err:'No markers stood out from the line — the symbols may be the same thickness as the line. Use Line mode instead.'};
+  pts=held(pts);
+  return {pts:pts, misses:misses, markers:pts.length, lineThickness:hmin};
+}
+
+/* ---------------- trendlines ----------------
+   All fitting happens in calibrated data space, not pixels, so a fit means what
+   the graph's own axes mean. Each returns at(x) plus the equation and R², with
+   R² measured against the real y values (not the log-transformed ones), so the
+   number says how well the curve fits the data you actually traced.
+*/
+var FITS = [
+  ['none',   'No trendline'],
+  ['linear', 'Linear'],
+  ['log',    'Logarithmic'],
+  ['exp',    'Exponential'],
+  ['power',  'Power'],
+  ['poly',   'Polynomial'],
+  ['movavg', 'Moving average']
+];
+
+function solveLin(A,b){
+  var n=b.length,i,j,k;
+  for(i=0;i<n;i++){
+    var piv=i;
+    for(j=i+1;j<n;j++) if(Math.abs(A[j][i])>Math.abs(A[piv][i])) piv=j;
+    if(Math.abs(A[piv][i])<1e-12) return null;
+    var t=A[i]; A[i]=A[piv]; A[piv]=t;
+    var tb=b[i]; b[i]=b[piv]; b[piv]=tb;
+    for(j=i+1;j<n;j++){
+      var f=A[j][i]/A[i][i];
+      for(k=i;k<n;k++) A[j][k]-=f*A[i][k];
+      b[j]-=f*b[i];
+    }
+  }
+  var x=new Array(n);
+  for(i=n-1;i>=0;i--){
+    var s=b[i];
+    for(j=i+1;j<n;j++) s-=A[i][j]*x[j];
+    x[i]=s/A[i][i];
+  }
+  return x;
+}
+
+function lsq(u,v){                       // straight line through transformed data
+  var n=u.length, su=0,sv=0,suu=0,suv=0;
+  for(var i=0;i<n;i++){ su+=u[i]; sv+=v[i]; suu+=u[i]*u[i]; suv+=u[i]*v[i]; }
+  var d=n*suu-su*su;
+  if(Math.abs(d)<1e-12) return null;
+  var b=(n*suv-su*sv)/d;
+  return {a:(sv-b*su)/n, b:b};
+}
+
+function interpSeries(arr,x){
+  var n=arr.length;
+  if(!n) return NaN;
+  if(x<=arr[0].x) return arr[0].y;
+  if(x>=arr[n-1].x) return arr[n-1].y;
+  var lo=0,hi=n-1;
+  while(hi-lo>1){ var m=(lo+hi)>>1; if(arr[m].x<=x) lo=m; else hi=m; }
+  var A=arr[lo],B=arr[hi];
+  if(B.x===A.x) return A.y;
+  return A.y+(x-A.x)*(B.y-A.y)/(B.x-A.x);
+}
+
+function fitSeries(pts, spec){
+  var t=spec&&spec.type;
+  if(!t||t==='none'||pts.length<2) return null;
+  var i, n=pts.length;
+
+  if(t==='movavg'){
+    var p=Math.max(2,Math.min(2000,Math.round(spec.period)||2));
+    if(n<p) return null;
+    /* Centred, not trailing: a trailing average is plotted at the last point of
+       its window, which shifts the line sideways off the data. Windows are
+       symmetric about each point and simply truncate at the two ends, so the
+       line covers every point — start and finish included — instead of
+       stopping half a window short. Even periods use the standard half-weighted
+       end terms so the window really is centred. */
+    var half=p/2, reach=Math.ceil(half), sm=[];
+    for(i=0;i<n;i++){
+      var sy=0, sw=0;
+      for(var k=-reach;k<=reach;k++){
+        var j=i+k;
+        if(j<0||j>=n) continue;
+        var ak=Math.abs(k), wgt;
+        if(ak<half-1e-9) wgt=1;
+        else if(Math.abs(ak-half)<1e-9) wgt=(p%2===0)?0.5:1;
+        else continue;
+        sy+=wgt*pts[j].y; sw+=wgt;
+      }
+      if(sw>0) sm.push({x:pts[i].x, y:sy/sw});
+    }
+    if(sm.length<2) return null;
+    var mv=function(x){
+      return (x<sm[0].x||x>sm[sm.length-1].x) ? NaN : interpSeries(sm,x);
+    };
+    return {at:mv, label:'Moving average, period '+p+' (centred)',
+            r2:r2Of(pts,mv), series:sm};
+  }
+
+  if(t==='poly'){
+    var d=Math.max(2,Math.min(6,Math.round(spec.degree)||2));
+    if(n<d+1) return null;
+    var x0=pts[0].x, x1=pts[n-1].x, sp=(x1-x0)||1;   // scale for conditioning
+    var m=d+1, A=[], B=[];
+    for(i=0;i<m;i++){ A.push(new Array(m).fill(0)); B.push(0); }
+    for(i=0;i<n;i++){
+      var u=(pts[i].x-x0)/sp, pw=[1];
+      for(var q=1;q<2*d+1;q++) pw.push(pw[q-1]*u);
+      for(var r=0;r<m;r++){
+        for(var c=0;c<m;c++) A[r][c]+=pw[r+c];
+        B[r]+=pw[r]*pts[i].y;
+      }
+    }
+    var co=solveLin(A,B);
+    if(!co) return null;
+    var at=function(x){
+      var uu=(x-x0)/sp, y=0, t2=1;
+      for(var j=0;j<co.length;j++){ y+=co[j]*t2; t2*=uu; }
+      return y;
+    };
+    return {at:at, label:'Polynomial, order '+d, r2:r2Of(pts,at)};
+  }
+
+  // linear / log / exp / power all reduce to a straight-line fit
+  var u=[], v=[];
+  for(i=0;i<n;i++){
+    var X=pts[i].x, Y=pts[i].y;
+    if((t==='log'||t==='power') && !(X>0)) continue;
+    if((t==='exp'||t==='power') && !(Y>0)) continue;
+    u.push((t==='log'||t==='power') ? Math.log(X) : X);
+    v.push((t==='exp'||t==='power') ? Math.log(Y) : Y);
+  }
+  if(u.length<2) return null;
+  var f=lsq(u,v);
+  if(!f) return null;
+
+  var fn, lab, e=function(z){ return Number(z.toPrecision(5)); };
+  if(t==='linear'){ fn=function(x){ return f.a+f.b*x; };
+    lab='y = '+e(f.b)+'x '+(f.a<0?'− ':'+ ')+Math.abs(e(f.a)); }
+  else if(t==='log'){ fn=function(x){ return x>0 ? f.a+f.b*Math.log(x) : NaN; };
+    lab='y = '+e(f.b)+'·ln(x) '+(f.a<0?'− ':'+ ')+Math.abs(e(f.a)); }
+  else if(t==='exp'){ var Ae=Math.exp(f.a); fn=function(x){ return Ae*Math.exp(f.b*x); };
+    lab='y = '+e(Ae)+'·e^('+e(f.b)+'x)'; }
+  else { var Ap=Math.exp(f.a); fn=function(x){ return x>0 ? Ap*Math.pow(x,f.b) : NaN; };
+    lab='y = '+e(Ap)+'·x^'+e(f.b); }
+
+  return {at:fn, label:lab, r2:r2Of(pts,fn)};
+}
+
+function r2Of(pts, at){
+  var n=pts.length, mean=0, i;
+  for(i=0;i<n;i++) mean+=pts[i].y;
+  mean/=n;
+  var ssRes=0, ssTot=0, used=0;
+  for(i=0;i<n;i++){
+    var yh=at(pts[i].x);
+    if(!isFinite(yh)) continue;
+    ssRes+=(pts[i].y-yh)*(pts[i].y-yh);
+    ssTot+=(pts[i].y-mean)*(pts[i].y-mean);
+    used++;
+  }
+  if(used<2||ssTot<=0) return null;
+  return 1-ssRes/ssTot;
+}
+
+// A curve's clicked points in calibrated data space, sorted by X.
+function dataPts(s){
+  if(!calState().ok) return [];
+  var out=s.pts.map(function(p){ return {x:pxToX(p.px), y:pyToY(p.py)}; })
+               .filter(function(p){ return isFinite(p.x)&&isFinite(p.y); });
+  /* Sort by X in DATA space, not by pixel. On a reversed axis (100 on the left,
+     0 on the right) ascending pixels run descending in X, and every fit here —
+     the moving average's range test, the interpolation search — assumes
+     ascending X. Sorted by pixel, those all fail and return nothing. */
+  out.sort(function(a,b){ return a.x-b.x; });
+  return out;
+}
+function fitOf(s){
+  if(!s.fit||s.fit.type==='none') return null;
+  return fitSeries(dataPts(s), s.fit);
+}
+
+/* ---------------- series ---------------- */
+function addSeries(name){
+  var i=S.series.length;
+  var s={ id:++S.seq, name:name||('Curve '+(i+1)),
+          color:COLORS[COLOR_ORDER[i%COLOR_ORDER.length]], pts:[], show:true,
+          fit:{type:'none', degree:2, period:2},
+          trace:{rgb:null, tol:60, shared:false, mask:null} };
+  S.series.push(s); S.active=s.id;
+  return s;
+}
+function activeSeries(){
+  for(var i=0;i<S.series.length;i++) if(S.series[i].id===S.active) return S.series[i];
+  return null;
+}
+function sortedPts(s){
+  return s.pts.slice().sort(function(a,b){ return a.px-b.px; });
+}
+
+/* A curve may legitimately hold several Y values at one X — the instant drop at
+   the start of a discharge is exactly that. Those clicks are kept verbatim: the
+   merged table gives each of them its own row rather than averaging them away
+   or calling them an error. */
+var SAME_X_TOL = 0.75;           // image pixels
+
+// The clicks a curve has at (near enough) one X, in click order.
+function ptsAtX(pts, px){
+  var out=[];
+  for(var i=0;i<pts.length;i++) if(Math.abs(pts[i].px-px)<=SAME_X_TOL) out.push(pts[i]);
+  return out;
+}
+
+function snapshot(){
+  S.undo.push(JSON.stringify({series:S.series, active:S.active}));
+  if(S.undo.length>80) S.undo.shift();
+}
+function undo(){
+  if(!S.undo.length){ toast('Nothing to undo'); return; }
+  var st=JSON.parse(S.undo.pop());
+  S.series=st.series; S.active=st.active;
+  renderCurves(); renderTable(); draw();
+}
+
+/* ---------------- drawing ---------------- */
+function resize(){
+  DPR=Math.max(1,Math.min(3,window.devicePixelRatio||1));
+  var w=stage.clientWidth, h=stage.clientHeight;
+  cv.width=Math.round(w*DPR); cv.height=Math.round(h*DPR);
+  cv.style.width=w+'px'; cv.style.height=h+'px';
+  lcv.width=Math.round(150*DPR); lcv.height=Math.round(150*DPR);
+  if(S.needFit && w>=2 && h>=2) fitView();
+  draw();
+}
+
+function draw(){
+  var w=cv.width/DPR, h=cv.height/DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.clearRect(0,0,w,h);
+  if(!S.img) return;
+
+  ctx.imageSmoothingEnabled = S.scale<1.6;
+  ctx.drawImage(S.img, S.ox, S.oy, S.img.naturalWidth*S.scale, S.img.naturalHeight*S.scale);
+
+  drawCal(ctx,w,h);
+
+  // the highlighted band, painted under everything like a marker pen
+  for(var hi2=0;hi2<S.series.length;hi2++){
+    var hs=S.series[hi2];
+    if(!hs.show || !hs.trace || !hs.trace.shared) continue;
+    var hm=hs.trace.mask;
+    if(!hm || !hm.strokes || !hm.strokes.length) continue;
+    ctx.save();
+    ctx.strokeStyle=hs.color; ctx.fillStyle=hs.color;
+    ctx.globalAlpha=(S.paint===hs.id)?0.30:0.18;
+    ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.lineWidth=Math.max(1,(hm.r||20)*2*S.scale);
+    hm.strokes.forEach(function(stk){
+      if(!stk.length) return;
+      if(stk.length===1){
+        var q0=imgToScr(stk[0].x,stk[0].y);
+        ctx.beginPath(); ctx.arc(q0[0],q0[1],Math.max(1,(hm.r||20)*S.scale),0,6.2832); ctx.fill();
+        return;
+      }
+      ctx.beginPath();
+      for(var k2=0;k2<stk.length;k2++){
+        var q=imgToScr(stk[k2].x,stk[k2].y);
+        k2?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);
+      }
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  for(var i=0;i<S.series.length;i++){
+    var s=S.series[i]; if(!s.show) continue;
+    var act = s.id===S.active;
+    var pts=sortedPts(s);
+    if(pts.length>1){
+      ctx.beginPath();
+      for(var j=0;j<pts.length;j++){
+        var p=imgToScr(pts[j].px,pts[j].py);
+        if(j===0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]);
+      }
+      ctx.strokeStyle=s.color; ctx.globalAlpha=act?.85:.45;
+      ctx.lineWidth=act?1.6:1.2; ctx.setLineDash([]); ctx.stroke();
+      ctx.globalAlpha=1;
+    }
+    // the fitted trendline, dashed, over the traced span
+    var f=fitOf(s);
+    if(f && pts.length>1){
+      /* Draw the fit at the resolution it actually has. A moving average is a
+         series with one value per traced point, so plot every one of them —
+         sampling it coarsely would draw a smooth line the exported numbers do
+         not match, which is worse than an honest jagged one. Formula fits
+         (linear, poly, …) are genuinely smooth, so a fixed sampling is fine. */
+      var xa=pxToX(pts[0].px), xb=pxToX(pts[pts.length-1].px);
+      var xsF=[];
+      if(f.series && f.series.length){
+        for(var sI=0; sI<f.series.length; sI++) xsF.push(f.series[sI].x);
+      } else {
+        for(var g2=0; g2<=200; g2++) xsF.push(xa+(xb-xa)*g2/200);
+      }
+      ctx.save();
+      ctx.strokeStyle=s.color; ctx.lineWidth=act?2:1.4;
+      ctx.globalAlpha=act?.95:.55; ctx.setLineDash([7,4]);
+      ctx.beginPath();
+      var started=false;
+      for(var fi=0; fi<xsF.length; fi++){
+        var xv=xsF[fi], yv=f.at(xv);
+        if(!isFinite(yv)){ started=false; continue; }
+        var q2=imgToScr(xToPx(xv), yToPy(yv));
+        if(!isFinite(q2[0])||!isFinite(q2[1])){ started=false; continue; }
+        if(!started){ ctx.moveTo(q2[0],q2[1]); started=true; } else ctx.lineTo(q2[0],q2[1]);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    var cell=calStep()*S.scale;
+    for(var k=0;k<s.pts.length;k++){
+      var q=imgToScr(s.pts[k].px,s.pts[k].py);
+      mark(ctx,q[0],q[1],s.color,act,cell);
+    }
+  }
+  drawCursor(ctx);
+  drawBrush(ctx);
+  $('zoomLbl').textContent=Math.round(S.scale*100)+'%';
+}
+
+// While painting, the pointer is the brush itself, at its true width.
+function drawBrush(c){
+  if(!S.paint||!S.img||!S.cursor) return;
+  var s=null;
+  for(var i=0;i<S.series.length;i++) if(S.series[i].id===S.paint) s=S.series[i];
+  if(!s) return;
+  var r=Math.max(1, ((s.trace.mask&&s.trace.mask.r)||20)*S.scale);
+  c.save();
+  c.beginPath(); c.arc(S.cursor[0],S.cursor[1],r,0,6.2832);
+  c.fillStyle=s.color; c.globalAlpha=.20; c.fill();
+  c.globalAlpha=1; c.lineWidth=1.5; c.strokeStyle=s.color; c.stroke();
+  c.beginPath(); c.arc(S.cursor[0],S.cursor[1],r,0,6.2832);
+  c.lineWidth=.8; c.strokeStyle='rgba(255,255,255,.85)'; c.stroke();
+  c.restore();
+}
+
+// The pointer is the sample cell: exactly the pixel a click would capture,
+// with arms held clear of it so you can still aim.
+function drawCursor(c){
+  if(!S.img||!S.cursor) return;
+  if(S.adjust||S.pick||S.eyedrop||S.paint||S.panMode||S.spaceDown||(drag&&drag.type)) return;
+  if(traceBlocked()) return;
+  if(S.mod) return;                 // holding the grab key — not about to add
+  var raw=scrToImg(S.cursor[0],S.cursor[1]);
+  var held=outsideBox(raw);
+  var sp=imgToScr.apply(null, clampToBox(raw));   // where a click would land
+  var x=sp[0], y=sp[1];
+  var cell=Math.max(1, calStep()*S.scale), h=cell/2;
+  var s=activeSeries(), col=held ? '#666' : ((s&&s.color)||'#171717');
+  var gap=h+3, arm=10;
+  c.save();
+  c.lineCap='butt';
+  for(var pass=0;pass<2;pass++){
+    c.strokeStyle = pass ? col : 'rgba(255,255,255,.9)';
+    c.lineWidth   = pass ? 1 : 3;
+    c.beginPath();
+    c.moveTo(x-gap-arm,y); c.lineTo(x-gap,y);
+    c.moveTo(x+gap,y);     c.lineTo(x+gap+arm,y);
+    c.moveTo(x,y-gap-arm); c.lineTo(x,y-gap);
+    c.moveTo(x,y+gap);     c.lineTo(x,y+gap+arm);
+    c.stroke();
+  }
+  c.strokeStyle='rgba(255,255,255,.9)'; c.lineWidth=2.6;
+  c.strokeRect(x-h,y-h,cell,cell);
+  c.strokeStyle=col; c.lineWidth=1.2;
+  c.strokeRect(x-h,y-h,cell,cell);
+  c.restore();
+}
+
+function dot(c,x,y,r,color,strong){
+  c.beginPath(); c.arc(x,y,r+1.4,0,6.2832);
+  c.fillStyle='rgba(255,255,255,.9)'; c.fill();
+  c.beginPath(); c.arc(x,y,r,0,6.2832);
+  c.fillStyle=color; c.fill();
+  if(strong){ c.lineWidth=1; c.strokeStyle='rgba(0,0,0,.35)'; c.stroke(); }
+}
+
+// A traced point stands for one calibrated pixel, so once that pixel is big
+// enough to see, draw the marker as the pixel cell itself rather than a fixed
+// blob. The centre pip keeps the exact coordinate readable inside the cell.
+function mark(c,x,y,color,strong,cell){
+  if(cell>=7){
+    var h=cell/2;
+    c.save();
+    c.fillStyle=color; c.globalAlpha=strong?.30:.17;
+    c.fillRect(x-h,y-h,cell,cell);
+    c.globalAlpha=1;
+    c.strokeStyle=color; c.lineWidth=strong?1.6:1.1;
+    c.strokeRect(x-h,y-h,cell,cell);
+    c.fillStyle='rgba(255,255,255,.95)'; c.fillRect(x-2,y-2,4,4);
+    c.fillStyle=color; c.fillRect(x-1,y-1,2,2);
+    c.restore();
+    return;
+  }
+  dot(c,x,y,strong?4.2:3.2,color,strong);
+}
+
+/* ---------------- calibration boxes ----------------
+   Two rectangles, two jobs. The AXIS box sits on the plot frame: its four
+   edges are the four axis references. The PIXEL box is a gauge — its width is
+   how much image the tool folds into one exported point.
+*/
+function axisBox(){
+  var c=S.cal;
+  if(!c.x1||!c.x2||!c.y1||!c.y2) return null;
+  return { l:Math.min(c.x1.px,c.x2.px), r:Math.max(c.x1.px,c.x2.px),
+           t:Math.min(c.y1.py,c.y2.py), b:Math.max(c.y1.py,c.y2.py) };
+}
+// Which reference owns which edge — keeps reversed axes working.
+function edgeOwner(){
+  var c=S.cal;
+  return { l:(c.x1.px<=c.x2.px?'x1':'x2'), r:(c.x1.px<=c.x2.px?'x2':'x1'),
+           t:(c.y1.py<=c.y2.py?'y1':'y2'), b:(c.y1.py<=c.y2.py?'y2':'y1') };
+}
+function pixelBox(){
+  var p=S.pxBox;
+  return p ? {l:p.x, r:p.x+p.s, t:p.y, b:p.y+p.s} : null;
+}
+
+/* The axis box is the whole of the readable plot. A click outside it would
+   report a value beyond the axis — negative capacity, voltage under the floor —
+   which the graph never showed. Hold every position inside the box instead. */
+function clampToBox(ip){
+  var b=axisBox();
+  if(!b) return ip;
+  return [ Math.min(b.r, Math.max(b.l, ip[0])),
+           Math.min(b.b, Math.max(b.t, ip[1])) ];
+}
+function outsideBox(ip){
+  var b=axisBox();
+  return !!b && (ip[0]<b.l-0.01||ip[0]>b.r+0.01||ip[1]<b.t-0.01||ip[1]>b.b+0.01);
+}
+
+function handlesFor(box, corners){
+  if(!box) return [];
+  var a=imgToScr(box.l,box.t), z=imgToScr(box.r,box.b);
+  var x0=a[0],y0=a[1],x1=z[0],y1=z[1], mx=(x0+x1)/2, my=(y0+y1)/2;
+  var h=[{k:'nw',x:x0,y:y0,c:'nwse-resize'},{k:'ne',x:x1,y:y0,c:'nesw-resize'},
+         {k:'sw',x:x0,y:y1,c:'nesw-resize'},{k:'se',x:x1,y:y1,c:'nwse-resize'}];
+  if(!corners) h=h.concat([{k:'n',x:mx,y:y0,c:'ns-resize'},{k:'s',x:mx,y:y1,c:'ns-resize'},
+                           {k:'w',x:x0,y:my,c:'ew-resize'},{k:'e',x:x1,y:my,c:'ew-resize'}]);
+  return h;
+}
+function hitHandle(box, corners, sx, sy){
+  var hs=handlesFor(box,corners), best=null, bd=12;
+  for(var i=0;i<hs.length;i++){
+    var d=Math.hypot(hs[i].x-sx, hs[i].y-sy);
+    if(d<bd){ bd=d; best=hs[i]; }
+  }
+  return best;
+}
+function insideBox(box, sx, sy){
+  if(!box) return false;
+  var a=imgToScr(box.l,box.t), z=imgToScr(box.r,box.b);
+  return sx>=a[0] && sx<=z[0] && sy>=a[1] && sy<=z[1];
+}
+
+/* Tracing is locked until pixel and axis calibration are settled. Points clicked before the
+   axes are calibrated read as raw pixels, which is the single easiest way to
+   end up with a table of meaningless numbers. */
+function traceBlocked(){
+  if(!S.img) return 'Load a graph image first.';
+  if(!S.pxBox)
+    return 'Use <strong>Draw pixel box</strong> to set how much image one point covers.';
+  var st=calState();
+  if(!st.ok) return 'Calibrate the axes first — <strong>'+esc(st.why)+'</strong>: '+st.hint;
+  return null;
+}
+
+function renderGate(){
+  var why=traceBlocked(), el=$('curvesNote');
+  if(why){
+    el.innerHTML='<span style="color:var(--warn)">Tracing is locked. '+why+'</span>';
+  } else {
+    el.innerHTML='Click the image to add a point to the <strong>selected</strong> curve &mdash; a plain click '+
+                 'always adds, even right beside an existing point. Hold <strong>'+(mac ? '⌘' : 'Ctrl')+'</strong> and drag to move '+
+                 'a point; right&#8209;click or <strong>Alt</strong>&#8209;click to delete one.';
+  }
+}
+
+// One calibrated pixel, measured in screen pixels at the current zoom. Drawing
+// the axis box this thick puts it at the graph's own scale, so an edge visibly
+// covers the pixels it actually stands for.
+function calLineW(){
+  var step=calStep();
+  return Math.max(1, step*S.scale);   // exactly one calibrated pixel, no cap
+}
+// The pixel box is the authority on the step whenever one is drawn, so the two
+// can never drift apart (they used to, when switching sheets).
+function calStep(){
+  if(S.pxBox && S.pxBox.s>0) return S.pxBox.s;
+  return Math.max(0.1, Number(S.out.px)||1);
+}
+
+function drawBox(c, box, color, active, label, corners, thick){
+  if(!box) return;
+  var a=imgToScr(box.l,box.t), z=imgToScr(box.r,box.b);
+  var x=a[0], y=a[1], w=z[0]-a[0], h=z[1]-a[1];
+  c.save();
+  if(active){
+    c.fillStyle=color; c.globalAlpha=.07; c.fillRect(x,y,w,h); c.globalAlpha=1;
+  }
+  if(thick && thick>1.6){
+    // the band shows the pixel width; keep it translucent so the plot reads
+    // through it, then lay a hairline on the exact edge
+    c.strokeStyle=color; c.lineWidth=thick; c.globalAlpha=active?.34:.22;
+    c.setLineDash([]); c.strokeRect(x,y,w,h);
+    c.globalAlpha=1;
+  }
+  c.strokeStyle=color;
+  c.lineWidth = (thick&&thick>1.6) ? 1
+              : (thick ? Math.max(1,thick) : (active?1.6:1.1));
+  c.globalAlpha=active?1:.6;
+  c.setLineDash((active||thick>1.6)?[]:[5,4]);
+  c.strokeRect(x,y,w,h);
+  c.setLineDash([]); c.globalAlpha=1;
+  if(active){
+    handlesFor(box,corners).forEach(function(p){
+      c.fillStyle='#fff'; c.fillRect(p.x-4,p.y-4,8,8);
+      c.strokeStyle=color; c.lineWidth=1.4; c.strokeRect(p.x-4,p.y-4,8,8);
+    });
+  }
+  if(label) tag(c, label, x+3, y-4);
+  c.restore();
+}
+
+function drawCal(c,w,h){
+  var css=getComputedStyle(document.documentElement);
+  var col=css.getPropertyValue('--accent').trim()||'#171717';
+  var col2=css.getPropertyValue('--warn').trim()||'#555';
+  var ab=axisBox();
+
+  // faint full-length guides make it easy to line an edge up with a gridline
+  var lw=calLineW();
+  c.save();
+  c.setLineDash([5,4]); c.lineWidth=lw; c.strokeStyle=col;
+  c.globalAlpha=(S.adjust==='axis'?.5:.32) / (lw>2?1.9:1);
+  ['x1','x2'].forEach(function(k){
+    var p=S.cal[k]; if(!p) return;
+    var sx=imgToScr(p.px,0)[0];
+    c.beginPath(); c.moveTo(sx,0); c.lineTo(sx,h); c.stroke();
+  });
+  ['y1','y2'].forEach(function(k){
+    var p=S.cal[k]; if(!p) return;
+    var sy=imgToScr(0,p.py)[1];
+    c.beginPath(); c.moveTo(0,sy); c.lineTo(w,sy); c.stroke();
+  });
+  c.globalAlpha=1; c.restore();
+
+  // The graph's own grid, drawn from the calibration. Lines that sit on the
+  // printed gridlines mean the calibration is right across the whole plot, not
+  // just at the two reference points.
+  if(ab && calState().ok){
+    var gx=num(S.gridX), gy=num(S.gridY);
+    c.save();
+    c.strokeStyle=col; c.lineWidth=1; c.globalAlpha=.55; c.setLineDash([2,3]);
+    var yTop=imgToScr(0,ab.t)[1], yBot=imgToScr(0,ab.b)[1];
+    var xLef=imgToScr(ab.l,0)[0], xRig=imgToScr(ab.r,0)[0];
+    var xLines=[], yLines=[];
+    if(isFinite(gx) && gx>0 && !S.logX){
+      var xa=pxToX(ab.l), xb=pxToX(ab.r);
+      var lo=Math.min(xa,xb), hi=Math.max(xa,xb), n=0;
+      for(var v=Math.ceil(lo/gx)*gx; v<=hi+1e-9 && n<400; v+=gx, n++){
+        var sx=imgToScr(xToPx(v),0)[0];
+        c.beginPath(); c.moveTo(sx,yTop); c.lineTo(sx,yBot); c.stroke();
+        xLines.push([sx, v]);
+      }
+    }
+    if(isFinite(gy) && gy>0 && !S.logY){
+      var ya=pyToY(ab.t), yb=pyToY(ab.b);
+      var lo2=Math.min(ya,yb), hi2=Math.max(ya,yb), m=0;
+      for(var w2=Math.ceil(lo2/gy)*gy; w2<=hi2+1e-9 && m<400; w2+=gy, m++){
+        var sy=imgToScr(0,yToPy(w2))[1];
+        c.beginPath(); c.moveTo(xLef,sy); c.lineTo(xRig,sy); c.stroke();
+        yLines.push([sy, w2]);
+      }
+    }
+    c.restore();
+
+    // Label each line with the value it claims to be. If the line marked 4.0 is
+    // not sitting on the printed 4.0, that is the calibration error, visible.
+    c.save();
+    if(yLines.length && yLines.length<=24){
+      yLines.forEach(function(L){ tag(c, fmt(L[1]), xLef+3, L[0]-3); });
+    }
+    if(xLines.length && xLines.length<=24){
+      xLines.forEach(function(L){ tag(c, fmt(L[1]), L[0]+3, yBot+13); });
+    }
+    c.restore();
+  }
+
+  drawBox(c, ab, col, S.adjust==='axis', null, false, calLineW());
+
+  c.save();
+  if(ab){
+    // Each corner carries the coordinate pair it stands for, so a flipped or
+    // mistyped axis is obvious at a glance.
+    var own=edgeOwner();
+    var v=function(k){
+      var s=String(S.val[k]==null?'':S.val[k]).trim();
+      return s!=='' ? s : (k[0].toUpperCase()+k[1]);
+    };
+    var tl=imgToScr(ab.l,ab.t), br=imgToScr(ab.r,ab.b);
+    var L=tl[0], T=tl[1], Rr=br[0], B=br[1];
+    tag(c, v(own.l)+', '+v(own.t), L+1,  T-5);
+    tag(c, v(own.r)+', '+v(own.t), Rr-1, T-5, 'r');
+    tag(c, v(own.l)+', '+v(own.b), L+1,  B+16);
+    tag(c, v(own.r)+', '+v(own.b), Rr-1, B+16, 'r');
+    if(S.adjust==='axis'){
+      // state the edge thickness, so it can be checked against the pixel box
+      var trueW=calStep()*S.scale;
+      tag(c, 'edge '+calStep()+' px'+(trueW<1?' · zoom in for true size':''),
+          (L+Rr)/2-26, T-5);
+    }
+  } else {
+    ['x1','x2'].forEach(function(k){
+      var p=S.cal[k]; if(!p) return;
+      tag(c, k.toUpperCase(), imgToScr(p.px,0)[0]+4, 14);
+    });
+    ['y1','y2'].forEach(function(k){
+      var p=S.cal[k]; if(!p) return;
+      tag(c, k.toUpperCase(), 4, imgToScr(0,p.py)[1]-4);
+    });
+  }
+  c.restore();
+
+  var pb=pixelBox();
+  if(pb){
+    drawBox(c, pb, col2, S.adjust==='pixel', S.pxBox.s+' px', true);
+    // a tick strip showing what that step looks like along the plot
+    if(S.adjust==='pixel'){
+      var y=imgToScr(0,pb.b)[1]+9, x0=imgToScr(pb.l,0)[0];
+      c.save(); c.strokeStyle=col2; c.globalAlpha=.75; c.lineWidth=1;
+      for(var i=0;i<10;i++){
+        var xx=imgToScr(pb.l+i*S.pxBox.s,0)[0];
+        if(xx>w) break;
+        c.beginPath(); c.moveTo(xx,y); c.lineTo(xx,y+5); c.stroke();
+      }
+      c.beginPath(); c.moveTo(x0,y+2.5); c.lineTo(Math.min(w,imgToScr(pb.l+9*S.pxBox.s,0)[0]),y+2.5); c.stroke();
+      c.restore();
+    }
+  }
+}
+function tag(c,txt,x,y,align){
+  c.font='600 10px "IBM Plex Mono", monospace';
+  var wd=c.measureText(txt).width;
+  var bx = (align==='r') ? x-wd-3 : x-2;
+  c.fillStyle='#fff'; c.globalAlpha=1;
+  c.fillRect(bx,y-10,wd+5,13);
+  c.lineWidth=1; c.strokeStyle='#000';
+  c.strokeRect(bx,y-10,wd+5,13);
+  c.fillStyle='#000';
+  c.fillText(txt,bx+2,y);
+}
+
+function drawLoupe(){
+  if(!S.img||!S.cursor){ loupe.classList.add('off'); return; }
+  loupe.classList.remove('off');
+  var M=10, size=150, srcW=size/M;
+  var ip=scrToImg(S.cursor[0],S.cursor[1]);
+  var sx=ip[0]-srcW/2, sy=ip[1]-srcW/2;
+
+  lctx.setTransform(DPR,0,0,DPR,0,0);
+  lctx.clearRect(0,0,size,size);
+  lctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--panel-2').trim()||'#eee';
+  lctx.fillRect(0,0,size,size);
+  lctx.imageSmoothingEnabled=false;
+  lctx.drawImage(S.img, sx, sy, srcW, srcW, 0, 0, size, size);
+
+  function L(px,py){ return [(px-sx)*M,(py-sy)*M]; }
+
+  var col=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#171717';
+  lctx.save(); lctx.setLineDash([4,3]); lctx.lineWidth=1; lctx.strokeStyle=col; lctx.globalAlpha=.8;
+  ['x1','x2'].forEach(function(k){ var p=S.cal[k]; if(!p) return; var X=L(p.px,0)[0];
+    lctx.beginPath(); lctx.moveTo(X,0); lctx.lineTo(X,size); lctx.stroke(); });
+  ['y1','y2'].forEach(function(k){ var p=S.cal[k]; if(!p) return; var Y=L(0,p.py)[1];
+    lctx.beginPath(); lctx.moveTo(0,Y); lctx.lineTo(size,Y); lctx.stroke(); });
+  lctx.restore();
+
+  for(var i=0;i<S.series.length;i++){
+    var s=S.series[i]; if(!s.show) continue;
+    for(var k2=0;k2<s.pts.length;k2++){
+      var q=L(s.pts[k2].px,s.pts[k2].py);
+      if(q[0]<-8||q[0]>size+8||q[1]<-8||q[1]>size+8) continue;
+      mark(lctx,q[0],q[1],s.color,s.id===S.active,calStep()*M);
+    }
+  }
+
+  lctx.strokeStyle='rgba(0,0,0,.55)'; lctx.lineWidth=1;
+  lctx.beginPath(); lctx.moveTo(size/2,0); lctx.lineTo(size/2,size);
+  lctx.moveTo(0,size/2); lctx.lineTo(size,size/2); lctx.stroke();
+  lctx.strokeStyle='rgba(255,255,255,.75)';
+  lctx.beginPath(); lctx.moveTo(size/2+1,0); lctx.lineTo(size/2+1,size);
+  lctx.moveTo(0,size/2+1); lctx.lineTo(size,size/2+1); lctx.stroke();
+  lctx.strokeStyle='#fff'; lctx.lineWidth=2;
+  lctx.beginPath(); lctx.arc(size/2,size/2,9,0,6.2832); lctx.stroke();
+  lctx.strokeStyle='rgba(0,0,0,.6)'; lctx.lineWidth=1;
+  lctx.beginPath(); lctx.arc(size/2,size/2,9,0,6.2832); lctx.stroke();
+}
+
+/* ---------------- number formatting ---------------- */
+// `ref` is the magnitude of the axis. Anything a billionth of that is rounding
+// noise from the pixel→value conversion, not data — a point clicked on the zero
+// line should read 0, not 2.9e-13.
+function fmt(v, ref){
+  if(v===null||v===undefined||!isFinite(v)) return '';
+  if(ref && Math.abs(v) < Math.abs(ref)*1e-9) v=0;
+  if(v===0) return '0';
+  var a=Math.abs(v);
+  if(a<1e-4||a>=1e7) return v.toExponential(4).replace('e','E');
+  return String(Number(v.toPrecision(6)));
+}
+
+/* ---------------- output build ---------------- */
+function interpPy(pts,px){
+  var n=pts.length;
+  if(n===0) return NaN;
+  if(px<pts[0].px||px>pts[n-1].px) return NaN;
+  var lo=0, hi=n-1;
+  while(hi-lo>1){ var mid=(lo+hi)>>1; if(pts[mid].px<=px) lo=mid; else hi=mid; }
+  var a=pts[lo], b=pts[hi];
+  if(b.px===a.px) return a.py;
+  var t=(px-a.px)/(b.px-a.px);
+  return a.py + t*(b.py-a.py);
+}
+
+function buildOut(){
+  var cs=calState(), ready=cs.ok;
+  var RX = ready ? Math.max(Math.abs(cs.x1), Math.abs(cs.x2)) : 0;
+  var RY = ready ? Math.max(Math.abs(cs.y1), Math.abs(cs.y2)) : 0;
+  // Trendline values need calibrated axes; fits are computed once per rebuild.
+  var useFit = ready && S.out.vals==='fit';
+  var fitFor = {};
+  function fitVal(s, dataX){
+    if(!(s.id in fitFor)) fitFor[s.id]=fitOf(s);
+    var f=fitFor[s.id];
+    return f ? f.at(dataX) : NaN;
+  }
+  var vis=S.series.filter(function(s){ return s.show && s.pts.length>0; });
+  if(!vis.length) return {headers:[], rows:[], series:[], ready:ready};
+
+  // Even spacing needs at least one curve with a segment to interpolate along;
+  // otherwise there is nothing to resample and the clicks themselves are the data.
+  var traceable = vis.filter(function(s){ return s.pts.length>1; });
+  if(S.out.mode==='raw' || !ready || !traceable.length){
+
+    // Merged: one X column holding every X clicked on ANY curve, with each
+    // curve interpolated onto the X values it has no click of its own at.
+    // One curve or many, the same path — so adding a point never switches the
+    // table to a different kind of output underneath you.
+    if(S.out.shared){
+      var mh=['X'], mc=[null], mcols=[];
+      vis.forEach(function(s){ mh.push(s.name); mc.push(s.color); mcols.push(sortedPts(s)); });
+
+      // distinct X values, gathered from every curve's clicks
+      var every=[];
+      mcols.forEach(function(pts){ pts.forEach(function(p){ every.push(p.px); }); });
+      every.sort(function(a,b){ return a-b; });
+      var xs=[];
+      for(var q=0;q<every.length;q++){
+        if(!xs.length || (every[q]-xs[xs.length-1])>SAME_X_TOL) xs.push(every[q]);
+      }
+
+      var mrows=[];
+      xs.forEach(function(px){
+        // several clicks at one X stay several rows — a vertical drop is data
+        var own=mcols.map(function(pts){ return ptsAtX(pts,px); });
+        var depth=1;
+        own.forEach(function(a){ depth=Math.max(depth,a.length); });
+        for(var r=0;r<depth;r++){
+          var row=[ ready ? fmt(pxToX(px),RX) : fmt(px) ];
+          for(var ci=0;ci<mcols.length;ci++){
+            if(useFit){                                       // trendline value at this X
+              var yv=fitVal(vis[ci], pxToX(px));
+              row.push(isFinite(yv)?fmt(yv,RY):'');
+              continue;
+            }
+            var a=own[ci], py;
+            if(a.length) py = a[Math.min(r,a.length-1)].py;   // this curve's own click
+            else py = interpPy(mcols[ci],px);                 // filled in from its neighbours
+            row.push(isFinite(py) ? (ready?fmt(pyToY(py),RY):fmt(py)) : '');
+          }
+          mrows.push(row);
+        }
+      });
+      return {headers:mh, colors:mc, rows:mrows, series:vis,
+              ready:ready, sharedX:true, merged:true, pixels:!ready};
+    }
+
+    var headers=['#'], colors=[null], cols=[];
+    vis.forEach(function(s){
+      headers.push('X', s.name);
+      colors.push(null, s.color);
+      cols.push(sortedPts(s));
+    });
+    var maxN=0; cols.forEach(function(c){ maxN=Math.max(maxN,c.length); });
+    var rows=[];
+    for(var i=0;i<maxN;i++){
+      var r=[String(i+1)];
+      for(var j=0;j<cols.length;j++){
+        var p=cols[j][i];
+        if(!p){ r.push('',''); continue; }
+        if(ready) r.push(fmt(pxToX(p.px),RX), fmt(pyToY(p.py),RY));
+        else r.push(fmt(p.px), fmt(p.py));
+      }
+      rows.push(r);
+    }
+    return {headers:headers, colors:colors, rows:rows, series:vis, ready:ready, pixels:!ready, idx:true};
+  }
+
+  // even spacing
+  var ranges=vis.map(function(s){
+    var p=sortedPts(s);
+    return {s:s, pts:p, xa:pxToX(p[0].px), xb:pxToX(p[p.length-1].px)};
+  });
+
+  // How many rows a range gets: either a fixed count, or one row per pixel
+  // step — the pixel box's width — across that range.
+  function nFor(lo,hi){
+    if(S.out.resMode==='px'){
+      var step=calStep();
+      var span=Math.abs(xToPx(hi)-xToPx(lo));
+      return Math.max(2, Math.min(5000, Math.round(span/step)+1));
+    }
+    return Math.max(2, Math.min(5000, Math.round(S.out.n)||100));
+  }
+  function grid(lo,hi){
+    var g=[], N=nFor(lo,hi);
+    if(S.logX && lo>0 && hi>0){
+      var a=Math.log10(lo), b=Math.log10(hi);
+      for(var i=0;i<N;i++) g.push(Math.pow(10,a+(b-a)*i/(N-1)));
+    } else {
+      for(var j=0;j<N;j++) g.push(lo+(hi-lo)*j/(N-1));
+    }
+    return g;
+  }
+
+  if(S.out.shared && vis.length>1){
+    var lo=Infinity, hi=-Infinity;
+    ranges.forEach(function(r){
+      if(r.pts.length<2) return;          // a lone point defines no range
+      lo=Math.min(lo, Math.min(r.xa,r.xb));
+      hi=Math.max(hi, Math.max(r.xa,r.xb));
+    });
+    var g2=grid(lo,hi);
+    var hd=['X'], hc=[null];
+    ranges.forEach(function(r){ hd.push(r.s.name); hc.push(r.s.color); });
+    var rws=g2.map(function(x){
+      var row=[fmt(x,RX)];
+      ranges.forEach(function(r){
+        if(useFit){
+          var yv=fitVal(r.s,x);
+          row.push(isFinite(yv)?fmt(yv,RY):'');
+          return;
+        }
+        var px=xToPx(x); var py=interpPy(r.pts,px);
+        row.push(isFinite(py)?fmt(pyToY(py),RY):'');
+      });
+      return row;
+    });
+    return {headers:hd, colors:hc, rows:rws, series:vis, ready:true, sharedX:true};
+  }
+
+  var hd2=[], hc2=[], cols2=[];
+  ranges.forEach(function(r){
+    hd2.push('X', r.s.name);
+    hc2.push(null, r.s.color);
+    if(r.pts.length<2){
+      cols2.push([[fmt(r.xa,RX), fmt(pyToY(r.pts[0].py),RY)]]);
+      return;
+    }
+    var lo2=Math.min(r.xa,r.xb), hi2=Math.max(r.xa,r.xb);
+    cols2.push(grid(lo2,hi2).map(function(x){
+      if(useFit){
+        var yv=fitVal(r.s,x);
+        return [fmt(x,RX), isFinite(yv)?fmt(yv,RY):''];
+      }
+      var py=interpPy(r.pts,xToPx(x));
+      return [fmt(x,RX), isFinite(py)?fmt(pyToY(py),RY):''];
+    }));
+  });
+  // Each curve can end up with a different row count, so pad the short ones.
+  var maxLen=0;
+  cols2.forEach(function(c){ maxLen=Math.max(maxLen,c.length); });
+  var rws2=[];
+  for(var i2=0;i2<maxLen;i2++){
+    var row2=[];
+    for(var j2=0;j2<cols2.length;j2++){
+      var cell=cols2[j2][i2];
+      row2.push(cell?cell[0]:'', cell?cell[1]:'');
+    }
+    rws2.push(row2);
+  }
+  return {headers:hd2, colors:hc2, rows:rws2, series:vis, ready:true};
+}
+
+/* ---------------- render: table ---------------- */
+function renderTable(){
+  var out=buildOut();
+  var body=$('ledgerBody');
+  var total=S.series.reduce(function(a,s){ return a+s.pts.length; },0);
+  ['btnCsv', 'btnTsv', 'btnDownloadCsv'].forEach(function(id){
+    $(id).disabled = !out.rows.length;
+  });
+
+  if(!out.rows.length){
+    body.innerHTML='<div class="tbl-empty">Click along a curve on the image to start collecting points.</div>';
+    $('rowCount').textContent = total? total+' clicked' : 'No points yet';
+    updateNote(out);
+    renderTabs();
+    touch();
+    return;
+  }
+
+  var cap=Math.min(out.rows.length,600);
+  var h='<table><thead><tr>';
+  for(var i=0;i<out.headers.length;i++){
+    var isIdx = out.idx && i===0;
+    var col = out.colors[i];
+    h+='<th'+(isIdx?' class="idx"':'')+'>'+
+       (col?'<span class="dot" style="background:'+col+'"></span>':'')+
+       esc(out.headers[i])+'</th>';
+  }
+  h+='</tr></thead><tbody>';
+  for(var r=0;r<cap;r++){
+    h+='<tr>';
+    var row=out.rows[r];
+    for(var c=0;c<row.length;c++){
+      var idx = out.idx && c===0;
+      h+='<td class="'+(idx?'idx':(row[c]===''?'blank':''))+'">'+(row[c]===''?'&mdash;':esc(row[c]))+'</td>';
+    }
+    h+='</tr>';
+  }
+  h+='</tbody></table>';
+  if(out.rows.length>cap) h+='<div class="tbl-empty">Showing first '+cap+' of '+out.rows.length+' rows &mdash; Export includes every row.</div>';
+  body.innerHTML=h;
+
+  $('rowCount').innerHTML = esc(out.rows.length+' row'+(out.rows.length===1?'':'s')+' · '+total+' clicked')+valsLabel()+fitGap();
+  updateNote(out);
+  renderTabs();
+  touch();
+}
+
+function updateNote(out){
+  var n=$('outNote'), st=calState();
+  renderPxBtn(out && out.rows ? out.rows.length : 0);
+  renderGate();
+  var span=pixelSpan(), over = st.ok && S.out.mode==='even' && span && out && out.rows && out.rows.length>span;
+  if(!st.ok){
+    n.innerHTML='<strong>'+esc(st.why)+'</strong> &mdash; '+st.hint+
+      ' Until it resolves, the table below shows raw <em>image pixel</em> positions, not axis values.';
+    return;
+  }
+  if(st.ok && S.out.vals==='fit'){
+    var withFit=S.series.filter(function(s){ return s.show && s.pts.length && s.fit && s.fit.type!=='none'; });
+    var without=S.series.filter(function(s){ return s.show && s.pts.length && (!s.fit || s.fit.type==='none'); });
+    n.innerHTML='Showing <strong>trendline</strong> values, evaluated at the X values above &mdash; not your clicks.'+
+      (without.length ? ' <span style="color:var(--warn)">'+esc(without.map(function(s){return s.name;}).join(', '))+
+        ' '+(without.length===1?'has':'have')+' no trendline chosen, so '+(without.length===1?'its':'their')+
+        ' column is blank &mdash; pick one beside the curve.</span>' : '')+
+      (withFit.length ? ' Fitted: '+esc(withFit.map(function(s){
+        var f=fitOf(s); return s.name+' ('+(f?f.label:'—')+')';
+      }).join('; '))+'.' : '');
+    return;
+  }
+  if(out && out.merged){
+    n.innerHTML='One X column holding <strong>every</strong> X clicked on any curve &mdash; '+
+      out.rows.length+' in all. Where a curve has no click of its own at that X, its value is '+
+      'interpolated between its neighbouring clicks. Cells beyond a curve&rsquo;s own traced range stay blank.';
+  } else if(S.out.mode==='raw'){
+    n.innerHTML='Each curve exported on its own, exactly as clicked, sorted left to right. '+
+      'Tick <strong>one shared X column</strong> to merge them onto a single X.';
+  } else if(out && out.idx){
+    n.innerHTML='Showing your clicks as-is &mdash; resampling starts once a curve has <strong>two or more</strong> points to interpolate between.';
+  } else if(out && out.sharedX){
+    n.innerHTML='<span style="color:var(--warn)">Resampled &mdash; your clicked values are <strong>replaced</strong>.</span> '+
+      'Every curve is put onto one X column of <strong>'+out.rows.length+'</strong> '+(S.logX?'log-spaced':'evenly spaced')+
+      ' values. Switch to <strong>Clicked points</strong> to keep exactly what you clicked.';
+  } else {
+    n.innerHTML='<span style="color:var(--warn)">Resampled &mdash; your clicked values are <strong>replaced</strong>.</span> '+
+      'Each curve is put onto <strong>'+out.rows.length+'</strong> '+(S.logX?'log-spaced':'evenly spaced')+
+      ' X values across its own range. Switch to <strong>Clicked points</strong> to keep exactly what you clicked.';
+  }
+  if(over){
+    n.innerHTML += ' <span style="color:var(--warn)">The screenshot only resolves <strong>'+span+
+      '</strong> pixel columns across this range, so rows beyond that are interpolation, not extra detail.</span>';
+  }
+}
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* A blank column has one common cause: the table is set to trendline values but
+   the curve has no trendline. That warning used to live only in the side panel,
+   below the fold — say it right above the table instead. */
+/* Say plainly which values are on screen. Copy takes exactly what the table
+   shows, so naming it here is also naming what lands in Excel. */
+function valsLabel(){
+  if(!calState().ok) return '';
+  return S.out.vals==='fit'
+    ? ' · <span class="valstag fit">trendline values</span>'
+    : ' · <span class="valstag">clicked values</span>';
+}
+
+function fitGap(){
+  if(S.out.vals!=='fit' || !calState().ok) return '';
+  var missing=S.series.filter(function(s){
+    return s.show && s.pts.length && (!s.fit || s.fit.type==='none');
+  });
+  document.querySelectorAll('#valMode button').forEach(function(b){
+    b.classList.toggle('warn', b.getAttribute('data-val')==='fit' && missing.length>0);
+  });
+  if(!missing.length) return '';
+  return ' <span class="gapwarn">· showing <strong>trendline</strong> values, but '+
+         esc(missing.map(function(s){ return s.name; }).join(', '))+
+         ' '+(missing.length===1?'has':'have')+' no trendline &mdash; pick one, or switch Values to Clicked</span>';
+}
+
+// How many image pixel columns the traced data actually spans. That is the real
+// resolution ceiling of the screenshot — asking for more points than this just
+// interpolates between the same pixels.
+function pixelSpan(){
+  var vis=S.series.filter(function(s){ return s.show && s.pts.length>1; });
+  if(!vis.length) return 0;
+  var lo=Infinity, hi=-Infinity, widest=0;
+  vis.forEach(function(s){
+    var p=sortedPts(s), a=p[0].px, b=p[p.length-1].px;
+    lo=Math.min(lo,a); hi=Math.max(hi,b);
+    widest=Math.max(widest, Math.abs(b-a));
+  });
+  var span = (S.out.shared && vis.length>1) ? Math.abs(hi-lo) : widest;
+  return Math.max(0, Math.round(span)+1);
+}
+
+function renderPxBtn(actual){
+  var span=pixelSpan(), el=$('resNote'), img=S.img;
+  var bits=[];
+  if(img) bits.push('Image <strong>'+img.naturalWidth+' × '+img.naturalHeight+'</strong> px.');
+  if(!span){
+    bits.push('Trace two points on a curve to see how many rows this gives.');
+  } else if(S.out.mode==='raw'){
+    bits.push('Choose <strong>Even spacing</strong> to change the number of output rows.');
+  } else if(S.out.resMode==='px'){
+    var step=calStep();
+    var rows=actual || Math.max(2, Math.min(5000, Math.round(span/step)+1));
+    bits.push('Traced range is <strong>'+span+'</strong> px wide, so one point every <strong>'+
+              step+'</strong> px gives <strong>'+rows+'</strong> rows.');
+    if(step<1) bits.push('Below 1 px you are sampling finer than the screenshot — the extra rows are interpolation.');
+  } else {
+    var n=actual || Math.max(2, Math.min(5000, Math.round(S.out.n)||100));
+    var per=span/Math.max(1,(n-1));
+    bits.push('<strong>'+n+'</strong> rows across <strong>'+span+'</strong> px — one point every <strong>'+
+              (Math.round(per*100)/100)+'</strong> px.');
+    if(per<1) bits.push('That is finer than the screenshot resolves; the extra rows are interpolation.');
+  }
+  el.innerHTML=bits.join(' ');
+}
+
+/* ---------------- render: curves ---------------- */
+function renderCurves(){
+  var wrap=$('curves');
+  wrap.innerHTML='';
+  S.series.forEach(function(s){
+    var d=document.createElement('div');
+    d.className='curve'+(s.id===S.active?' active':'')+(s.show?'':' hidden');
+    d.innerHTML=
+      '<span class="swwrap"><span class="swatch" style="background:'+s.color+'" title="Hover to pick a colour"></span>'+
+        '<span class="palette">'+COLORS.map(function(c){
+          return '<button class="chip'+(c===s.color?' on':'')+'" style="background:'+c+'" data-col="'+c+'" title="'+c+'"></button>';
+        }).join('')+'</span></span>'+
+      '<input class="name" type="text" value="'+esc(s.name).replace(/"/g,'&quot;')+'" spellcheck="false">'+
+      '<span class="n">'+s.pts.length+'</span>'+
+      '<span class="acts">'+
+        '<button class="btn" data-a="show" title="'+(s.show?'Hide':'Show')+'">'+(s.show?'&#128065;':'&#8856;')+'</button>'+
+        '<button class="btn" data-a="clear" title="Remove all points">&#8635;</button>'+
+        '<button class="btn" data-a="del" title="Delete curve">&#10005;</button>'+
+      '</span>'+
+      '<div class="tracerow">'+
+        '<button class="btn sm eyedrop'+(S.eyedrop===s.id?' on':'')+'" title="Pick this curve’s colour from the image">'+
+          (S.eyedrop===s.id?'Click the curve…':'&#9678; Colour')+'</button>'+
+        '<span class="tracecol"'+(s.trace&&s.trace.rgb?' style="background:rgb('+s.trace.rgb.join(',')+')"':' hidden')+'></span>'+
+        '<input class="tracetol" type="number" min="5" max="200" step="5" value="'+((s.trace&&s.trace.tol)||60)+'" title="Colour tolerance — raise it if the trace breaks up">'+
+      '</div>'+
+      '<div class="tracerow row2">'+
+        '<select class="tracemode" title="Line: sample the curve every pixel step. Markers: one point per plotted symbol.">'+
+          '<option value="line"'+((s.trace&&s.trace.mode)==='markers'?'':' selected')+'>Line</option>'+
+          '<option value="markers"'+((s.trace&&s.trace.mode)==='markers'?' selected':'')+'>Markers</option>'+
+        '</select>'+
+        '<span class="lbl" style="flex:0 0 auto">every</span>'+
+        '<input class="tracestep" type="number" min="1" max="200" step="1" value="'+
+          ((s.trace&&s.trace.every)||Math.max(1,Math.round(calStep())))+
+          '" title="Point spacing in image pixels — smaller gives more points"'+
+          ((s.trace&&s.trace.mode)==='markers'?' disabled':'')+'>'+
+        '<span class="lbl" style="flex:0 0 auto">px</span>'+
+        '<button class="btn sm auto" '+(s.trace&&s.trace.rgb?'':'disabled')+'>Auto&#8209;trace</button>'+
+      '</div>'+
+      '<div class="tracerow row2">'+
+        '<label class="check shared"><input type="checkbox" class="sharedchk"'+
+          ((s.trace&&s.trace.shared)?' checked':'')+'> Colour shared with another curve</label>'+
+      '</div>'+
+      ((s.trace&&s.trace.shared) ? (
+      '<div class="tracerow row2">'+
+        '<button class="btn sm pen'+(S.paint===s.id?' on':'')+'">'+
+          (S.paint===s.id?'Painting…':'&#9998; Highlight')+'</button>'+
+        '<input class="brush" type="number" min="4" max="120" step="2" value="'+
+          ((s.trace.mask&&s.trace.mask.r)||20)+'" title="Brush width (image pixels)">'+
+        '<button class="btn sm penclear" title="Remove the highlight">Clear</button>'+
+      '</div>'+
+      '<div class="fiteq pennote">'+
+        (s.trace.mask&&s.trace.mask.strokes&&s.trace.mask.strokes.length
+          ? 'Auto-trace limited to the highlighted band'
+          : 'Paint over the curve you want, then Auto-trace')+
+      '</div>') : '')+
+      '<div class="fitrow">'+
+        '<select class="fitsel">'+FITS.map(function(f){
+          return '<option value="'+f[0]+'"'+(s.fit&&s.fit.type===f[0]?' selected':'')+'>'+f[1]+'</option>';
+        }).join('')+'</select>'+
+        (s.fit&&s.fit.type==='poly'
+          ? '<input class="fitnum" type="number" min="2" max="6" step="1" value="'+(s.fit.degree||2)+'" title="Polynomial order">'
+          : (s.fit&&s.fit.type==='movavg'
+            ? '<input class="fitnum" type="number" min="2" max="2000" step="1" value="'+(s.fit.period||2)+'" title="Period">'
+            : ''))+
+      '</div>'+
+      '<div class="fiteq fitequation"></div>';
+    d.addEventListener('click', function(e){
+      if(e.target.closest('.acts')||e.target.closest('input')) return;
+      if(e.target.closest('.swwrap')) return;   // the palette handles itself
+      S.active=s.id; renderCurves(); renderTable(); draw();
+    });
+    d.querySelector('input.name').addEventListener('input', function(e){
+      s.name=e.target.value; renderTable();
+    });
+    // colour pick + auto-trace
+    var eye=d.querySelector('.eyedrop');
+    eye.addEventListener('click', function(e){
+      e.stopPropagation();
+      S.active=s.id;
+      S.eyedrop = (S.eyedrop===s.id) ? null : s.id;
+      S.pick=null; S.adjust=null;
+      renderCurves(); renderAxes(); draw();
+      if(S.eyedrop) toast('Click the curve on the image to sample its colour');
+    });
+    var tolIn=d.querySelector('.tracetol');
+    tolIn.addEventListener('click', function(e){ e.stopPropagation(); });
+    tolIn.addEventListener('input', function(e){
+      var v=parseInt(e.target.value,10);
+      if(!s.trace) s.trace={rgb:null,tol:60};
+      if(isFinite(v)) s.trace.tol=Math.max(5,Math.min(200,v));
+    });
+    var shk=d.querySelector('.sharedchk');
+    shk.addEventListener('click', function(e){ e.stopPropagation(); });
+    shk.addEventListener('change', function(e){
+      if(!s.trace) s.trace={rgb:null,tol:60};
+      s.trace.shared=e.target.checked;
+      if(!s.trace.shared && S.paint===s.id) S.paint=null;
+      renderCurves(); draw();
+    });
+    var pen=d.querySelector('.pen');
+    if(pen){
+      pen.addEventListener('click', function(e){
+        e.stopPropagation();
+        S.active=s.id;
+        S.paint = (S.paint===s.id) ? null : s.id;
+        S.pick=null; S.adjust=null; S.eyedrop=null;
+        if(!s.trace.mask) s.trace.mask={r:20, ver:0, strokes:[]};
+        renderCurves(); renderAxes(); draw();
+        if(S.paint) toast('Drag along the curve you want — only the painted band is traced');
+      });
+      var br=d.querySelector('.brush');
+      br.addEventListener('click', function(e){ e.stopPropagation(); });
+      br.addEventListener('input', function(e){
+        var v=parseInt(e.target.value,10);
+        if(!isFinite(v)) return;
+        if(!s.trace.mask) s.trace.mask={r:20, ver:0, strokes:[]};
+        s.trace.mask.r=Math.max(4,Math.min(120,v));
+        bumpMask(s); draw();
+      });
+      d.querySelector('.penclear').addEventListener('click', function(e){
+        e.stopPropagation();
+        if(s.trace.mask){ s.trace.mask.strokes=[]; bumpMask(s); }
+        renderCurves(); draw();
+        toast('Highlight cleared');
+      });
+    }
+
+    var mSel=d.querySelector('.tracemode');
+    mSel.addEventListener('click', function(e){ e.stopPropagation(); });
+    mSel.addEventListener('change', function(e){
+      e.stopPropagation();
+      if(!s.trace) s.trace={rgb:null,tol:60};
+      s.trace.mode=e.target.value;
+      renderCurves();
+    });
+    var stp=d.querySelector('.tracestep');
+    stp.addEventListener('click', function(e){ e.stopPropagation(); });
+    stp.addEventListener('input', function(e){
+      var v=parseInt(e.target.value,10);
+      if(!s.trace) s.trace={rgb:null,tol:60};
+      if(isFinite(v)) s.trace.every=Math.max(1,Math.min(200,v));
+    });
+    d.querySelector('.auto').addEventListener('click', function(e){
+      e.stopPropagation();
+      S.active=s.id;
+      var res=autoTrace(s);
+      if(res.err){ toast(res.err); return; }
+      snapshot();
+      s.pts=res.pts;
+      renderCurves(); renderTable(); draw();
+      /* Report what was covered, not how many empty columns were stepped over.
+         Between separated markers most columns are empty by nature, so a raw
+         miss count reads as a failure when nothing went wrong. */
+      var msg;
+      if(res.markers){
+        msg = res.isolated
+          ? 'Found '+res.markers+' separate markers'
+          : 'Found '+res.markers+' markers (line thickness '+res.lineThickness+' px)';
+      } else {
+        msg='Traced '+res.pts.length+' points';
+        if(calState().ok && res.pts.length>1){
+          var xa=pxToX(res.pts[0].px), xb=pxToX(res.pts[res.pts.length-1].px);
+          msg+=' from '+fmt(Math.min(xa,xb))+' to '+fmt(Math.max(xa,xb));
+        }
+        if(res.thin) msg+=' — patchy coverage, try a higher tolerance';
+      }
+      toast(msg);
+    });
+
+    // trendline choice + its one parameter
+    var sel=d.querySelector('.fitsel');
+    sel.addEventListener('click', function(e){ e.stopPropagation(); });
+    sel.addEventListener('change', function(e){
+      e.stopPropagation();
+      if(!s.fit) s.fit={type:'none',degree:2,period:2};
+      s.fit.type=e.target.value;
+      /* A period counts POINTS, so 2 is meaningful for a dozen hand-clicks and
+         meaningless for a thousand auto-traced ones. When the average is first
+         chosen on a dense curve, start from a window that actually smooths it —
+         visible in the box, and free to change. */
+      if(s.fit.type==='movavg' && (s.fit.period||2)<=2 && s.pts.length>=40){
+        s.fit.period=Math.max(5, Math.min(2000, Math.round(s.pts.length/20)));
+      }
+      renderCurves(); renderTable(); draw();
+    });
+    var fn=d.querySelector('.fitnum');
+    if(fn){
+      fn.addEventListener('click', function(e){ e.stopPropagation(); });
+      fn.addEventListener('input', function(e){
+        var v=parseInt(e.target.value,10);
+        if(!isFinite(v)) return;
+        if(s.fit.type==='poly') s.fit.degree=Math.max(2,Math.min(6,v));
+        else s.fit.period=Math.max(2,Math.min(2000,v));
+        renderTable(); draw(); showEq();
+      });
+    }
+    function showEq(){
+      var box=d.querySelector('.fitequation');
+      if(!s.fit||s.fit.type==='none'){ box.textContent=''; return; }
+      if(!calState().ok){ box.innerHTML='<span style="color:var(--warn)">calibrate the axes to fit</span>'; return; }
+      var f=fitOf(s);
+      if(!f){ box.innerHTML='<span style="color:var(--warn)">not enough usable points</span>'; return; }
+      var extra='';
+      /* A moving average smooths over a fixed number of POINTS. On a dense
+         auto-trace a period of 2 or 3 spans a couple of pixels and changes
+         almost nothing — say so rather than let it look like the fit is being
+         ignored. */
+      if(s.fit.type==='movavg'){
+        var np=s.pts.length, per=Math.max(2,Math.round(s.fit.period)||2);
+        extra=' <span style="color:var(--ink-3)">over '+np+' points</span>';
+        if(np>=40 && per < np/25){
+          extra+=' <span style="color:var(--warn)">— barely smooths this many points; try '+
+                 Math.max(5,Math.round(np/20))+'</span>';
+        }
+      }
+      box.innerHTML=esc(f.label)+(f.r2==null?'':'  <b>R² '+Number(f.r2.toFixed(4))+'</b>')+extra;
+    }
+    showEq();
+
+    d.querySelectorAll('.palette .chip').forEach(function(ch){
+      ch.addEventListener('click', function(e){
+        e.stopPropagation();
+        s.color=ch.getAttribute('data-col');
+        S.active=s.id;
+        renderCurves(); renderTable(); draw();
+      });
+    });
+    d.querySelectorAll('.acts .btn').forEach(function(b){
+      b.addEventListener('click', function(e){
+        e.stopPropagation();
+        var a=b.getAttribute('data-a');
+        if(a==='show'){ s.show=!s.show; }
+        else if(a==='clear'){ if(s.pts.length){ snapshot(); s.pts=[]; } }
+        else if(a==='del'){
+          snapshot();
+          S.series=S.series.filter(function(x){ return x.id!==s.id; });
+          if(!S.series.length) addSeries();
+          if(!activeSeries()) S.active=S.series[0].id;
+        }
+        renderCurves(); renderTable(); draw();
+      });
+    });
+    wrap.appendChild(d);
+  });
+}
+
+function renderAxes(){
+  var st=calState();
+  var pill=$('axisPill');
+  pill.textContent=st.why;
+  pill.className='pill '+st.cls;
+  document.querySelectorAll('.btn.set').forEach(function(b){
+    var k=b.getAttribute('data-pick');
+    var has=!!S.cal[k];
+    b.classList.toggle('done',has);
+    b.textContent = S.pick===k ? 'Click…' : (has?'✓ Set':'Set');
+    b.classList.toggle('on', S.pick===k);
+  });
+  stage.classList.toggle('picking', !!S.pick);
+
+  /* Name the edge each reference actually sits on. "Draw calibration box" puts
+     Y1 on the BOTTOM and Y2 on the top, which is the opposite of what reading
+     "Y1, Y2" down the panel suggests — so the top value gets typed into Y1 and
+     the whole axis ends up upside down. Saying "top"/"bottom" removes the guess. */
+  var cc=S.cal, word={};
+  if(cc.x1&&cc.x2){ var xl=cc.x1.px<=cc.x2.px; word.x1=xl?'left':'right'; word.x2=xl?'right':'left'; }
+  if(cc.y1&&cc.y2){ var yt=cc.y1.py<=cc.y2.py; word.y1=yt?'top':'bottom'; word.y2=yt?'bottom':'top'; }
+  document.querySelectorAll('.axis-grid .tag[data-tag]').forEach(function(t){
+    var em=t.querySelector('em');
+    if(em) em.textContent=word[t.getAttribute('data-tag')]||'';
+  });
+  ['x1','x2','y1','y2'].forEach(function(k){
+    var i=document.querySelector('input[data-val="'+k+'"]');
+    if(i) i.placeholder = 'value at '+(word[k]||k.toUpperCase());
+  });
+
+  /* An upside-down Y still produces a smooth, plausible-looking curve — every
+     value is just (max - true) — so a whole table can be copied out before
+     anyone notices. A reversed X is a real case the user asked for, but a Y
+     that grows downward almost never is. */
+  var fw=$('flipWarn');
+  if(fw){
+    var botK = word.y1==='bottom' ? 'y1' : (word.y2==='bottom' ? 'y2' : null);
+    var topK = botK ? (botK==='y1'?'y2':'y1') : null;
+    var vb = botK ? num(S.val[botK]) : NaN, vt = topK ? num(S.val[topK]) : NaN;
+    var flipped = isFinite(vb) && isFinite(vt) && vb > vt;
+    fw.hidden = !flipped;
+    fw._swap = flipped ? [topK,botK] : null;
+    if(flipped) fw.querySelector('span').innerHTML =
+      'Y grows <strong>downward</strong> &mdash; <strong>'+vb+'</strong> at the bottom of the box, '+
+      '<strong>'+vt+'</strong> at the top. Unless your graph really is upside down, '+
+      'every reading is the mirror of the true one.';
+  }
+
+  var ab=axisBox(), bb=$('btnBox');
+  bb.textContent = !ab ? 'Draw calibration box'
+                 : (S.adjust==='axis' ? 'Done adjusting' : 'Adjust axis box');
+  bb.classList.toggle('on', S.adjust==='axis');
+  bb.disabled = !S.img;
+
+  var pb=$('btnPxBox');
+  pb.textContent = !S.pxBox ? 'Draw pixel box'
+                 : (S.adjust==='pixel' ? 'Done adjusting' : 'Adjust pixel box');
+  pb.classList.toggle('on', S.adjust==='pixel');
+  pb.disabled = !S.img;
+  stage.classList.toggle('boxing', !!S.adjust);
+}
+
+// Put a box in view: the axis box roughly where a plot frame usually sits,
+// the pixel gauge near the top-left where it will not hide the curves.
+function makeAxisBox(){
+  if(!S.img) return;
+  var w=S.img.naturalWidth, h=S.img.naturalHeight;
+  var l=w*0.12, r=w*0.92, t=h*0.08, b=h*0.86;
+  S.cal.x1={px:l,py:b}; S.cal.x2={px:r,py:b};
+  S.cal.y1={px:l,py:b}; S.cal.y2={px:l,py:t};
+}
+function makePixelBox(){
+  if(!S.img) return;
+  var w=S.img.naturalWidth, h=S.img.naturalHeight;
+  var s=Math.max(1, Math.round(w*0.02));
+  S.pxBox={ x:Math.round(w*0.04), y:Math.round(h*0.04), s:s };
+  S.out.px=s; $('pxStep').value=s;
+}
+function setAdjust(mode){
+  S.adjust = (S.adjust===mode) ? null : mode;
+  if(S.adjust) S.pick=null;
+  renderAxes(); renderTable(); draw();
+}
+
+/* ---------------- clipboard ---------------- */
+function toTable(sep){
+  var out=buildOut();
+  if(!out.rows.length) return '';
+  var lines=[out.headers.map(function(h){ return q(h,sep); }).join(sep)];
+  out.rows.forEach(function(r){ lines.push(r.map(function(c){ return q(c,sep); }).join(sep)); });
+  return lines.join('\r\n');
+}
+function q(v,sep){
+  v=String(v);
+  if(sep===',' && /[",\r\n]/.test(v)) return '"'+v.replace(/"/g,'""')+'"';
+  return v;
+}
+
+function copy(text,label){
+  if(!text){ toast('No points to copy yet'); return; }
+  var done=function(){ toast(label+' copied — paste into Excel'); $('fallback').classList.add('off'); };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ legacy(text,done); });
+  } else legacy(text,done);
+}
+function legacy(text,done){
+  var ta=document.createElement('textarea');
+  ta.value=text; ta.style.position='fixed'; ta.style.opacity='0'; ta.style.top='0';
+  document.body.appendChild(ta); ta.select();
+  var ok=false;
+  try{ ok=document.execCommand('copy'); }catch(e){ ok=false; }
+  document.body.removeChild(ta);
+  if(ok) done();
+  else{
+    $('fallbackTa').value=text;
+    $('fallback').classList.remove('off');
+    if($('ledger').classList.contains('collapsed')) $('btnLedger').click();
+    $('fallbackTa').select();
+    toast('Press '+(mac ? '⌘C' : 'Ctrl+C')+' to copy the selected text');
+  }
+}
+
+var toastT;
+function toast(msg){
+  var t=$('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(function(){ t.classList.remove('show'); },2200);
+}
+
+/* ---------------- image loading ---------------- */
+var imageRequest = 0;
+
+function loadFile(f){
+  if(!f) return;
+  if(/json$/i.test(f.type) || /\.json$/i.test(f.name||'')){ openProject(f); return; }
+  if(f.type && !/^image\//.test(f.type)){ toast('That file is not an image'); return; }
+  loadImage(f, f.name || 'Pasted image');
+}
+
+function readImage(src, done){
+  var isBlob=typeof src!=='string';
+  var url=isBlob ? URL.createObjectURL(src) : src;
+  var img=new Image();
+  function complete(result){
+    if(isBlob) URL.revokeObjectURL(url);
+    done(result);
+  }
+  img.onload=function(){ complete(img); };
+  img.onerror=function(){ complete(null); };
+  img.src=url;
+}
+
+function showImage(img, src, name){
+  S.img=img;
+  S.name=name;
+  S.dataUrl=typeof src==='string' ? src : null;
+  S.blob=typeof src==='string' ? null : src;
+  $('fileName').textContent=name;
+  $('imgDims').textContent=img.naturalWidth+' × '+img.naturalHeight+' px';
+  stage.classList.add('has-image');
+  $('empty').style.display='none';
+  fitView();
+}
+
+function loadImage(src, name, configure){
+  var request=++imageRequest;
+  var sheet=curDoc();
+  readImage(src, function(img){
+    if(request!==imageRequest || curDoc()!==sheet) return;
+    if(!img){ toast('Could not read that image'); return; }
+    if(S.img || sheet.hasImage){
+      flushDoc();
+      S.docs.push(newDoc(''));
+      S.docIx=S.docs.length-1;
+      adoptDoc(curDoc());
+    }
+    showImage(img, src, name);
+    if(configure) configure();
+    saveImage(src);
+    syncControls(); renderAxes(); renderCurves(); renderTable(); draw();
+    toast(configure ? 'Sample loaded. Try copying the data or tracing another curve.' : 'Image loaded. Set its axes to start tracing.');
+  });
+}
+
+function loadSample(){
+  var plot=document.createElement('canvas');
+  plot.width=820;
+  plot.height=420;
+  var pen=plot.getContext('2d');
+  var left=85, right=780, top=58, bottom=355;
+  var x=function(t){ return left+(right-left)*t/10; };
+  var y=function(v){ return bottom-(bottom-top)*v/100; };
+  var response=function(t){ return 84*(1-Math.exp(-t/2.65)); };
+  pen.fillStyle='#fff';
+  pen.fillRect(0,0,plot.width,plot.height);
+  pen.fillStyle='#171717';
+  pen.font='bold 19px system-ui';
+  pen.fillText('Step response',left,34);
+  pen.font='13px system-ui';
+  pen.textAlign='right';
+  for(var v=0;v<=100;v+=20){
+    pen.strokeStyle='#ddd';
+    pen.beginPath(); pen.moveTo(left,y(v)); pen.lineTo(right,y(v)); pen.stroke();
+    pen.fillText(String(v),left-12,y(v)+5);
+  }
+  pen.textAlign='center';
+  for(var t=0;t<=10;t+=2){
+    pen.strokeStyle='#ddd';
+    pen.beginPath(); pen.moveTo(x(t),top); pen.lineTo(x(t),bottom); pen.stroke();
+    pen.fillText(String(t),x(t),bottom+21);
+  }
+  pen.fillText('Time (s)',(left+right)/2,bottom+47);
+  pen.save(); pen.translate(26,(top+bottom)/2); pen.rotate(-Math.PI/2);
+  pen.fillText('Response (%)',0,0); pen.restore();
+  pen.strokeStyle='#171717';
+  pen.lineWidth=1.5;
+  pen.beginPath(); pen.moveTo(left,top); pen.lineTo(left,bottom); pen.lineTo(right,bottom); pen.stroke();
+  pen.strokeStyle='#171717'; pen.lineWidth=3;
+  pen.beginPath(); pen.moveTo(x(0),y(response(0)));
+  for(var i=1;i<=100;i++) pen.lineTo(x(i/10),y(response(i/10)));
+  pen.stroke();
+
+  loadImage(plot.toDataURL(), 'Sample: step response', function(){
+    S.cal={x1:{px:left,py:bottom},x2:{px:right,py:bottom},y1:{px:left,py:bottom},y2:{px:left,py:top}};
+    S.val={x1:'0',x2:'10',y1:'0',y2:'100'};
+    S.logX=false;
+    S.logY=false;
+    S.pxBox={x:30,y:32,s:1};
+    var curve=activeSeries();
+    curve.name='Response (%)';
+    curve.pts=Array.from({length:11}, function(_,t){ return {px:x(t),py:y(response(t))}; });
+  });
+}
+
+/* ---------------- pointer interaction ---------------- */
+var drag=null;
+
+// Only the selected curve is grabbable, so overlapping curves never steal each
+// other's clicks — clicking near another curve's point adds a new point instead.
+function hitPoint(sx,sy){
+  var s=activeSeries();
+  if(!s||!s.show) return null;
+  var best=null, bd=Math.max(16, calStep()*S.scale*0.75);   // generous: the grab is explicit
+  for(var k=0;k<s.pts.length;k++){
+    var p=imgToScr(s.pts[k].px,s.pts[k].py);
+    var d=Math.hypot(p[0]-sx,p[1]-sy);
+    if(d<bd){ bd=d; best={s:s,i:k}; }
+  }
+  return best;
+}
+
+cv.addEventListener('pointerdown', function(e){
+  if(!S.img) return;
+  try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+  var p=stagePos(e);
+
+  if(e.button===1 || S.spaceDown || (S.panMode && !S.pick)){
+    drag={type:'pan', x:e.clientX, y:e.clientY, ox:S.ox, oy:S.oy};
+    stage.classList.add('dragging');
+    return;
+  }
+  if(e.button!==0) return;
+
+  if(S.paint){                            // highlighter: start a stroke
+    var ps=null;
+    for(var pi=0;pi<S.series.length;pi++) if(S.series[pi].id===S.paint) ps=S.series[pi];
+    if(ps){
+      if(!ps.trace.mask) ps.trace.mask={r:20, ver:0, strokes:[]};
+      var ip4=scrToImg(p[0],p[1]);
+      ps.trace.mask.strokes.push([{x:ip4[0], y:ip4[1]}]);
+      bumpMask(ps);
+      drag={type:'paint', s:ps};
+      draw();
+    }
+    return;
+  }
+
+  if(S.pick || S.eyedrop){ return; }
+
+  // While a box is being adjusted the canvas belongs to that box, so clicks
+  // never accidentally drop a curve point on the axis frame.
+  if(S.adjust==='axis'){
+    var ab=axisBox();
+    var hh=hitHandle(ab,false,p[0],p[1]);
+    if(hh){ drag={type:'axis', k:hh.k}; return; }
+    if(insideBox(ab,p[0],p[1])){ drag={type:'axis', k:'move', ip:scrToImg(p[0],p[1]), box:{l:ab.l,r:ab.r,t:ab.t,b:ab.b}}; return; }
+    return;
+  }
+  if(S.adjust==='pixel'){
+    var pb=pixelBox();
+    var ph=hitHandle(pb,true,p[0],p[1]);
+    if(ph){ drag={type:'pxbox', k:ph.k}; return; }
+    if(insideBox(pb,p[0],p[1])){ drag={type:'pxbox', k:'move', ip:scrToImg(p[0],p[1]), box:{x:S.pxBox.x,y:S.pxBox.y}}; return; }
+    return;
+  }
+
+  /* Grabbing a point takes a modifier, so a plain click always adds one — you
+     can put a new point right beside an existing one without stealing it. */
+  var mod = e.ctrlKey||e.metaKey;
+  if(mod || e.altKey){
+    var hit=hitPoint(p[0],p[1]);
+    if(hit && e.altKey){
+      snapshot(); hit.s.pts.splice(hit.i,1);
+      renderCurves(); renderTable(); draw(); return;
+    }
+    if(hit){
+      S.active=hit.s.id;
+      drag={type:'point', s:hit.s, i:hit.i, moved:false, snapped:false};
+      renderCurves(); draw();
+      return;
+    }
+    return;                       // modifier held but nothing to grab
+  }
+  drag={type:'maybe-add', x:e.clientX, y:e.clientY, sp:p};
+});
+
+cv.addEventListener('pointermove', function(e){
+  if(!S.img) return;
+  var p=stagePos(e);
+  S.cursor=p;
+  S.mod = !!(e.ctrlKey||e.metaKey);
+
+  if(drag){
+    if(drag.type==='pan'){
+      S.ox=drag.ox+(e.clientX-drag.x);
+      S.oy=drag.oy+(e.clientY-drag.y);
+      draw(); drawLoupe(); updateReadout(p); return;
+    }
+    if(drag.type==='paint'){
+      var m=drag.s.trace.mask, st=m.strokes[m.strokes.length-1];
+      var ipp=scrToImg(p[0],p[1]);
+      var last=st[st.length-1];
+      if(!last || Math.hypot(ipp[0]-last.x, ipp[1]-last.y) >= 2){   // thin the stroke
+        st.push({x:ipp[0], y:ipp[1]});
+        bumpMask(drag.s);
+      }
+      draw(); updateReadout(p); return;
+    }
+    if(drag.type==='axis'){
+      var ip2=scrToImg(p[0],p[1]), o=edgeOwner(), k=drag.k;
+      if(k==='move'){
+        var dx=ip2[0]-drag.ip[0], dy=ip2[1]-drag.ip[1];
+        S.cal[o.l].px=drag.box.l+dx; S.cal[o.r].px=drag.box.r+dx;
+        S.cal[o.t].py=drag.box.t+dy; S.cal[o.b].py=drag.box.b+dy;
+      } else {
+        if(k.indexOf('w')>=0) S.cal[o.l].px=ip2[0];
+        if(k.indexOf('e')>=0) S.cal[o.r].px=ip2[0];
+        if(k.indexOf('n')>=0) S.cal[o.t].py=ip2[1];
+        if(k.indexOf('s')>=0) S.cal[o.b].py=ip2[1];
+      }
+      renderAxes(); draw(); drawLoupe(); updateReadout(p); renderTable(); return;
+    }
+    if(drag.type==='pxbox'){
+      var ip3=scrToImg(p[0],p[1]);
+      if(drag.k==='move'){
+        S.pxBox.x=drag.box.x+(ip3[0]-drag.ip[0]);
+        S.pxBox.y=drag.box.y+(ip3[1]-drag.ip[1]);
+      } else {
+        // resize as a square, anchored on the opposite corner
+        var ax=(drag.k.indexOf('w')>=0)?S.pxBox.x+S.pxBox.s:S.pxBox.x;
+        var ay=(drag.k.indexOf('n')>=0)?S.pxBox.y+S.pxBox.s:S.pxBox.y;
+        var s=Math.max(0.5, Math.max(Math.abs(ip3[0]-ax), Math.abs(ip3[1]-ay)));
+        s=Math.round(s*2)/2;
+        S.pxBox.s=s;
+        S.pxBox.x=(drag.k.indexOf('w')>=0)?ax-s:ax;
+        S.pxBox.y=(drag.k.indexOf('n')>=0)?ay-s:ay;
+        S.out.px=s; $('pxStep').value=s;
+      }
+      draw(); drawLoupe(); updateReadout(p); renderTable(); return;
+    }
+    if(drag.type==='point'){
+      if(!drag.snapped){ snapshot(); drag.snapped=true; }
+      var ip=clampToBox(scrToImg(p[0],p[1]));
+      drag.s.pts[drag.i]={px:ip[0],py:ip[1]};
+      drag.moved=true;
+      draw(); drawLoupe(); updateReadout(p); renderTable(); return;
+    }
+    if(drag.type==='maybe-add'){
+      if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4){
+        drag={type:'pan', x:drag.x, y:drag.y, ox:S.ox, oy:S.oy};
+        stage.classList.add('dragging');
+      }
+    }
+  }
+  if(S.adjust){
+    var bx = S.adjust==='axis' ? axisBox() : pixelBox();
+    var hh = hitHandle(bx, S.adjust==='pixel', p[0], p[1]);
+    cv.style.cursor = hh ? hh.c : (insideBox(bx,p[0],p[1]) ? 'move' : 'default');
+  } else if(S.paint){
+    cv.style.cursor='none';
+  } else if(S.paint){
+    cv.style.cursor='none';          // the canvas draws the brush instead
+  } else if(S.eyedrop){
+    cv.style.cursor='copy';
+  } else if(S.pick){
+    cv.style.cursor='cell';
+  } else if(S.panMode||S.spaceDown){
+    cv.style.cursor='grab';
+  } else if(traceBlocked()){
+    cv.style.cursor='not-allowed';
+  } else if(S.mod){
+    cv.style.cursor = hitPoint(p[0],p[1]) ? 'move' : 'default';
+  } else {
+    cv.style.cursor='none';   // the canvas draws the sample cell instead
+  }
+  draw(); drawLoupe(); updateReadout(p);
+});
+
+cv.addEventListener('pointerup', function(e){
+  if(!S.img) return;
+  var p=stagePos(e);
+  stage.classList.remove('dragging');
+
+  if(S.eyedrop && e.button===0){
+    var ipc=scrToImg(p[0],p[1]);
+    var col=sampleColor(ipc[0],ipc[1]);
+    var tgt=null;
+    for(var si=0;si<S.series.length;si++) if(S.series[si].id===S.eyedrop) tgt=S.series[si];
+    if(tgt && col){
+      if(!tgt.trace) tgt.trace={rgb:null,tol:60};
+      tgt.trace.rgb=col;
+      tgt.color='#'+col.map(function(v){ return ('0'+v.toString(16)).slice(-2); }).join('');
+      S.eyedrop=null;
+      renderCurves(); renderTable(); draw();
+      toast('Colour picked: rgb('+col.join(', ')+') — now press Auto-trace');
+    } else {
+      toast('Could not read that pixel');
+    }
+    drag=null; return;
+  }
+
+  if(S.pick && e.button===0){
+    var ip0=scrToImg(p[0],p[1]);
+    S.cal[S.pick]={px:ip0[0],py:ip0[1]};
+    var order=['x1','x2','y1','y2'];
+    var next=null;
+    for(var i=order.indexOf(S.pick)+1;i<order.length;i++){ if(!S.cal[order[i]]){ next=order[i]; break; } }
+    S.pick=next;
+    renderAxes(); renderTable(); draw();
+    if(!next) toast('Axes located — fill in the four values');
+    drag=null; return;
+  }
+
+  if(drag && drag.type==='maybe-add'){
+    var why=traceBlocked();
+    if(why){
+      toast(String(why).replace(/<[^>]+>/g,''));
+      drag=null; return;
+    }
+    var ip=clampToBox(scrToImg(p[0],p[1]));
+    var s=activeSeries() || addSeries();
+    snapshot();
+    s.pts.push({px:ip[0],py:ip[1]});
+    renderCurves(); renderTable(); draw();
+  }
+  drag=null;
+});
+
+cv.addEventListener('pointerleave', function(){
+  S.cursor=null; loupe.classList.add('off');
+  cv.style.cursor='';
+  $('readout').textContent='move over the image';
+  draw();
+});
+
+cv.addEventListener('contextmenu', function(e){
+  e.preventDefault();
+  if(!S.img) return;
+  var p=stagePos(e);
+  var hit=hitPoint(p[0],p[1]);
+  if(hit){ snapshot(); hit.s.pts.splice(hit.i,1); renderCurves(); renderTable(); draw(); }
+});
+
+cv.addEventListener('wheel', function(e){
+  if(!S.img) return;
+  e.preventDefault();
+  var p=stagePos(e);
+  var f=Math.pow(1.0016, -e.deltaY * (e.deltaMode===1?16:1));
+  zoomAt(p[0],p[1],f);
+  drawLoupe(); updateReadout(p);
+},{passive:false});
+
+function updateReadout(p){
+  if(!S.img){ return; }
+  var ip=clampToBox(scrToImg(p[0],p[1]));
+  var st=calState();
+  var t;
+  if(st.ok){
+    var RX2=Math.max(Math.abs(st.x1),Math.abs(st.x2)), RY2=Math.max(Math.abs(st.y1),Math.abs(st.y2));
+    t='X  '+pad(fmt(pxToX(ip[0]),RX2))+'\nY  '+pad(fmt(pyToY(ip[1]),RY2));
+  } else {
+    t='px '+pad(Math.round(ip[0]))+'\npy '+pad(Math.round(ip[1]));
+  }
+  $('readout').innerHTML=esc(t).replace(/\n/g,'<br>');
+}
+function pad(v){ return String(v); }
+
+/* ---------------- keyboard ---------------- */
+window.addEventListener('keydown', function(e){
+  var control = e.target.closest && e.target.closest('input, textarea, select, button, summary, [contenteditable="true"]');
+  var typing = control && control.matches('input, textarea, select, [contenteditable="true"]');
+  if(e.code==='Space' && !control){ S.spaceDown=true; stage.classList.add('panning'); e.preventDefault(); }
+  if(e.key==='Escape'){
+    var tm=$('tabMenu');
+    if(tm && !tm.hidden && tm._close){ tm._close(); return; }
+    if(S.pick){ S.pick=null; renderAxes(); draw(); }
+    else if(S.eyedrop){ S.eyedrop=null; renderCurves(); draw(); }
+    else if(S.paint){ S.paint=null; renderCurves(); draw(); }
+    else if(S.adjust){ S.adjust=null; renderAxes(); renderTable(); draw(); }
+  }
+  if((e.ctrlKey||e.metaKey) && (e.key==='z'||e.key==='Z') && !typing){ e.preventDefault(); undo(); }
+});
+window.addEventListener('keyup', function(e){
+  if(e.code==='Space'){ S.spaceDown=false; if(!S.panMode) stage.classList.remove('panning'); }
+});
+
+window.addEventListener('paste', function(e){
+  var items=(e.clipboardData||{}).items||[];
+  for(var i=0;i<items.length;i++){
+    if(items[i].type && items[i].type.indexOf('image')===0){
+      var f=items[i].getAsFile();
+      if(f){ e.preventDefault(); loadFile(f); return; }
+    }
+  }
+});
+
+/* ---------------- drag & drop ---------------- */
+['dragenter','dragover'].forEach(function(t){
+  stage.addEventListener(t, function(e){ e.preventDefault(); stage.classList.add('dropping'); });
+});
+['dragleave','drop'].forEach(function(t){
+  stage.addEventListener(t, function(e){ e.preventDefault(); stage.classList.remove('dropping'); });
+});
+stage.addEventListener('drop', function(e){
+  var f=e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if(f) loadFile(f);
+});
+
+/* ---------------- controls ---------------- */
+$('btnOpen').addEventListener('click', function(){ $('file').click(); });
+$('btnOpen2').addEventListener('click', function(){ $('file').click(); });
+$('btnSample').addEventListener('click', loadSample);
+$('file').addEventListener('change', function(e){ if(e.target.files[0]) loadFile(e.target.files[0]); e.target.value=''; });
+
+$('btnZoomIn').addEventListener('click', function(){ zoomAt(cv.clientWidth/2,cv.clientHeight/2,1.25); });
+$('btnZoomOut').addEventListener('click', function(){ zoomAt(cv.clientWidth/2,cv.clientHeight/2,.8); });
+$('btnFit').addEventListener('click', function(){ fitView(); draw(); });
+$('btnPan').addEventListener('click', function(){
+  S.panMode=!S.panMode;
+  $('btnPan').classList.toggle('on',S.panMode);
+  stage.classList.toggle('panning',S.panMode);
+});
+
+document.querySelectorAll('.btn.set').forEach(function(b){
+  b.addEventListener('click', function(){
+    S.pick = b.getAttribute('data-pick');
+    renderAxes(); draw();
+  });
+});
+document.querySelectorAll('input[data-val]').forEach(function(inp){
+  inp.addEventListener('input', function(){
+    S.val[inp.getAttribute('data-val')]=inp.value;
+    renderAxes(); renderTable(); draw();
+  });
+});
+$('btnFlipY').addEventListener('click', function(){
+  var p=$('flipWarn')._swap; if(!p) return;
+  var a=S.val[p[0]]; S.val[p[0]]=S.val[p[1]]; S.val[p[1]]=a;
+  syncControls(); renderAxes(); renderTable(); draw();
+});
+$('gridX').addEventListener('input',function(e){ S.gridX=e.target.value; draw(); touch(); });
+$('gridY').addEventListener('input',function(e){ S.gridY=e.target.value; draw(); touch(); });
+$('logX').addEventListener('change', function(e){ S.logX=e.target.checked; renderAxes(); renderTable(); });
+$('logY').addEventListener('change', function(e){ S.logY=e.target.checked; renderAxes(); renderTable(); });
+$('btnClearCal').addEventListener('click', function(){
+  S.cal={x1:null,x2:null,y1:null,y2:null};
+  S.val={x1:'',x2:'',y1:'',y2:''};
+  S.pick=null;
+  document.querySelectorAll('input[data-val]').forEach(function(i){ i.value=''; });
+  renderAxes(); renderTable(); draw();
+});
+
+$('btnAddCurve').addEventListener('click', function(){
+  snapshot(); addSeries(); renderCurves(); renderTable(); draw();
+});
+
+document.querySelectorAll('#outMode button').forEach(function(b){
+  b.addEventListener('click', function(){
+    S.out.mode=b.getAttribute('data-mode');
+    syncControls(); renderTable();
+  });
+});
+document.querySelectorAll('#resMode button').forEach(function(b){
+  b.addEventListener('click', function(){
+    S.out.resMode=b.getAttribute('data-res');
+    syncControls(); renderTable();
+  });
+});
+document.querySelectorAll('#valMode button').forEach(function(b){
+  b.addEventListener('click', function(){
+    S.out.vals=b.getAttribute('data-val');
+    syncControls(); renderTable();
+  });
+});
+$('pxStep').addEventListener('input', function(e){
+  var v=parseFloat(e.target.value);
+  if(isFinite(v) && v>0){
+    S.out.px=Math.max(0.1,Math.min(500,v));
+    if(S.pxBox) S.pxBox.s=S.out.px;
+  }
+  renderTable(); draw();
+});
+$('btnBox').addEventListener('click', function(){
+  if(!S.img){ toast('Load an image first'); return; }
+  if(!axisBox()){ makeAxisBox(); S.adjust='axis'; renderAxes(); renderTable(); draw();
+    toast('Drag the box edges onto your plot frame, then type the four values'); return; }
+  setAdjust('axis');
+});
+$('btnPxBox').addEventListener('click', function(){
+  if(!S.img){ toast('Load an image first'); return; }
+  if(!S.pxBox){ makePixelBox(); S.adjust='pixel'; renderAxes(); renderTable(); draw();
+    toast('Drag a corner — the box width is how much image one point covers'); return; }
+  setAdjust('pixel');
+});
+$('nPts').addEventListener('input', function(e){
+  var v=parseInt(e.target.value,10);
+  if(isFinite(v)) S.out.n=Math.max(2,Math.min(5000,v));
+  renderTable();
+});
+$('sharedX').addEventListener('change', function(e){ S.out.shared=e.target.checked; renderTable(); });
+
+$('btnFbHide').addEventListener('click', function(){ $('fallback').classList.add('off'); });
+$('btnTsv').addEventListener('click', function(){ copy(toTable('\t'),'Table'); });
+$('btnCsv').addEventListener('click', function(){ copy(toTable(','),'CSV'); });
+$('btnDownloadCsv').addEventListener('click', function(){
+  var text=toTable(',');
+  if(!text) return;
+  var name=exportName(S.name);
+  downloadFile(name+'.csv', text, 'text/csv;charset=utf-8');
+});
+
+var ledgerH=null;
+$('btnLedger').addEventListener('click', function(){
+  var l=$('ledger'), collapsing=!l.classList.contains('collapsed');
+  if(collapsing){ ledgerH=l.style.height||''; l.style.height=''; l.classList.add('collapsed'); }
+  else { l.classList.remove('collapsed'); if(ledgerH) l.style.height=ledgerH; }
+  $('btnLedger').innerHTML = collapsing ? '&#9652;' : '&#9662;';
+  $('btnLedger').setAttribute('aria-expanded', String(!collapsing));
+  $('btnLedger').setAttribute('aria-label', collapsing ? 'Expand table' : 'Collapse table');
+  $('btnLedger').title = collapsing ? 'Expand table' : 'Collapse table';
+  requestAnimationFrame(resize);
+});
+
+/* Reset all wipes the document back to a blank start — every sheet, every
+   image, every point. Destructive, so it takes two clicks. */
+var resetArmed=false, resetT=null;
+function disarmReset(){
+  resetArmed=false; clearTimeout(resetT);
+  $('btnReset').textContent='Reset all';
+  $('btnReset').classList.remove('on');
+}
+$('btnReset').addEventListener('click', function(){
+  var pts=0;
+  flushDoc();
+  S.docs.forEach(function(d){
+    (d.series||[]).forEach(function(s){ pts+=(s.pts&&s.pts.length)||0; });
+  });
+  var hasWork = pts || S.img || S.docs.length>1;
+  if(hasWork && !resetArmed){
+    resetArmed=true;
+    $('btnReset').textContent='Erase everything?';
+    $('btnReset').classList.add('on');
+    clearTimeout(resetT); resetT=setTimeout(disarmReset,5000);
+    toast('Click again to erase every sheet, image and point');
+    return;
+  }
+  disarmReset();
+
+  S.docs.forEach(function(d){ idbPut('img:'+d.id, null); });
+  S.blob=null; S.dataUrl=null;
+  S.imgData=null; S.imgDataFor=null;
+  S.adjust=null; S.pick=null; S.eyedrop=null; S.undo=[];
+  S.out=defaultOutput();
+  S.docs=[newDoc('')];
+  S.docIx=0;
+  adoptDoc(curDoc(), function(){
+    renderTabs();
+    idbPut('session', sessionData());
+    toast('Everything cleared');
+  });
+});
+
+/* ledger resize */
+(function(){
+  var g=$('grip'), l=$('ledger'), dragging=false, startY=0, startH=0;
+  g.addEventListener('pointerdown', function(e){
+    dragging=true; startY=e.clientY; startH=l.offsetHeight;
+    g.setPointerCapture(e.pointerId); e.preventDefault();
+    if(l.classList.contains('collapsed')) $('btnLedger').click();
+  });
+  g.addEventListener('pointermove', function(e){
+    if(!dragging) return;
+    var h=Math.max(80,Math.min(window.innerHeight*0.7, startH-(e.clientY-startY)));
+    l.style.height=h+'px'; resize();
+  });
+  g.addEventListener('pointerup', function(){ dragging=false; });
+})();
+
+/* ---------------- saving ----------------
+   Two independent mechanisms:
+   1. Auto-save into this browser's IndexedDB, restored the next time the page
+      opens. Nothing to click, but it lives only in this browser.
+   2. A project file you save wherever you like and can reopen or send on.
+*/
+var DB=null, dbDead=false, dbWaiters=[];
+var hosted=/^https?:$/.test(window.location && window.location.protocol);
+var markerName='graph_trace_storage';
+var storageMarker=hosted ? getStorageMarker() : '';
+var reloading=false;
+
+function readStorageMarker(){
+  try{
+    var prefix=markerName+'=';
+    var match=document.cookie.split(';').find(function(item){
+      return item.trim().indexOf(prefix)===0;
+    });
+    return match ? match.trim().slice(prefix.length) : '';
+  }catch(error){ return ''; }
+}
+
+function getStorageMarker(){
+  var marker=readStorageMarker();
+  if(marker) return marker;
+  try{
+    var bytes=window.crypto.getRandomValues(new Uint8Array(16));
+    marker=Array.from(bytes,function(byte){ return byte.toString(16).padStart(2,'0'); }).join('');
+    var path=window.location.pathname.replace(/[^/]*$/,'');
+    var secure=window.location.protocol==='https:' ? '; Secure' : '';
+    document.cookie=markerName+'='+marker+'; Path='+path+'; Max-Age=34560000; SameSite=Strict'+secure;
+    return readStorageMarker();
+  }catch(error){ return ''; }
+}
+
+function storageIsCurrent(){
+  if(!hosted || !storageMarker || readStorageMarker()===storageMarker) return true;
+  if(!reloading){
+    reloading=true;
+    clearTimeout(saveT);
+    window.location.reload();
+  }
+  return false;
+}
+
+function storageReady(db){
+  DB=db;
+  dbDead=!db;
+  var waiters=dbWaiters;
+  dbWaiters=[];
+  waiters.forEach(function(waiter){ waiter(db); });
+}
+
+function verifyStorageMarker(db){
+  try{
+    var tx=db.transaction('state','readwrite');
+    var store=tx.objectStore('state');
+    var saved=store.get('storage-marker');
+    saved.onsuccess=function(){
+      if(!storageIsCurrent()){ tx.abort(); return; }
+      if(!storageMarker || saved.result!==storageMarker){
+        store.clear();
+        if(storageMarker) store.put(storageMarker,'storage-marker');
+      }
+    };
+    tx.oncomplete=function(){
+      if(storageMarker && storageIsCurrent()) storageReady(db);
+      else { db.close(); storageReady(null); }
+    };
+    tx.onabort=function(){ db.close(); storageReady(null); };
+  }catch(error){ db.close(); storageReady(null); }
+}
+
+function idb(cb){
+  if(!storageIsCurrent()) return cb(null);
+  if(DB) return cb(DB);
+  if(dbDead || !window.indexedDB) return cb(null);
+  dbWaiters.push(cb);
+  if(dbWaiters.length>1) return;
+  try{
+    var rq=indexedDB.open('graph-trace',1);
+    rq.onupgradeneeded=function(e){ e.target.result.createObjectStore('state'); };
+    rq.onsuccess=function(e){
+      if(hosted) verifyStorageMarker(e.target.result);
+      else storageReady(e.target.result);
+    };
+    rq.onerror=function(){ storageReady(null); };
+  }catch(e){ storageReady(null); }
+}
+function idbPut(key,val,done){
+  idb(function(db){
+    if(!db) return done&&done(false);
+    try{
+      var tx=db.transaction('state','readwrite');
+      tx.objectStore('state').put(val,key);
+      tx.oncomplete=function(){ done&&done(true); };
+      tx.onerror=function(){ done&&done(false); };
+    }catch(e){ done&&done(false); }
+  });
+}
+function idbGet(key,cb){
+  idb(function(db){
+    if(!db) return cb(null);
+    try{
+      var tx=db.transaction('state','readonly');
+      var r=tx.objectStore('state').get(key);
+      r.onsuccess=function(){ cb(r.result||null); };
+      r.onerror=function(){ cb(null); };
+    }catch(e){ cb(null); }
+  });
+}
+
+/* ---------------- sheets ----------------
+   A document is a list of sheets. Each sheet owns one image plus its own
+   calibration and curves, because two graphs never share axes. The live S.*
+   fields are the working copy of the current sheet; flushDoc writes them back.
+*/
+function newDoc(name){
+  return { id:++S.docSeq, name:name||'', blob:null, dataUrl:null, hasImage:false,
+           cal:{x1:null,x2:null,y1:null,y2:null}, val:{x1:'',x2:'',y1:'',y2:''},
+           logX:false, logY:false, pxBox:null, gridX:'', gridY:'', series:[], active:null, seq:0, dims:'' };
+}
+function curDoc(){ return S.docs[S.docIx]||null; }
+
+function flushDoc(){
+  var d=curDoc(); if(!d) return;
+  d.name=S.name; d.blob=S.blob; d.dataUrl=S.dataUrl; d.dims=$('imgDims').textContent;
+  if(S.img) d.hasImage=true;
+  d.cal=S.cal; d.val=S.val; d.logX=S.logX; d.logY=S.logY; d.pxBox=S.pxBox; d.gridX=S.gridX; d.gridY=S.gridY;
+  d.series=S.series; d.active=S.active; d.seq=S.seq;
+}
+
+function adoptDoc(d, done){
+  S.name=d.name; S.blob=d.blob; S.dataUrl=d.dataUrl;
+  S.cal=d.cal; S.val=d.val; S.logX=d.logX; S.logY=d.logY; S.pxBox=d.pxBox||null; S.gridX=d.gridX||''; S.gridY=d.gridY||'';
+  if(S.pxBox && S.pxBox.s>0) S.out.px=S.pxBox.s;
+  S.series=d.series; S.active=d.active; S.seq=d.seq; S.undo=[]; S.pick=null;
+  S.adjust=null; S.eyedrop=null; S.paint=null; drag=null;
+  if(!S.series.length) addSeries();
+  if(!activeSeries()) S.active=S.series[0].id;
+  S.img=null; S.cursor=null;
+  stage.classList.remove('has-image', 'dragging');
+  $('fileName').textContent=d.name||'';
+  $('imgDims').textContent=d.dims||'';
+  $('empty').style.display='';
+
+  var update=function(){
+    syncControls(); renderAxes(); renderCurves(); renderTable(); draw();
+  };
+  var after=function(){
+    update();
+    if(done) done();
+  };
+  var show=function(src){
+    if(curDoc()!==d) return;
+    if(!src){ if(done) done(); return; }
+    readImage(src,function(img){
+      if(curDoc()!==d || S.img) return;
+      if(img) showImage(img,src,d.name);
+      else toast('Could not read the image for this sheet');
+      after();
+    });
+  };
+  update();
+  var src=d.blob||d.dataUrl;
+  if(src) show(src);
+  else if(d.hasImage) idbGet('img:'+d.id, show);
+  else if(done) done();
+}
+
+function gotoDoc(i){
+  if(i===S.docIx || !S.docs[i]) return;
+  flushDoc(); S.docIx=i; adoptDoc(S.docs[i], touch);
+}
+
+function addDoc(){
+  flushDoc();
+  S.docs.push(newDoc(''));
+  S.docIx=S.docs.length-1;
+  adoptDoc(curDoc(), function(){ $('file').click(); });
+}
+
+// Two-step close: a sheet with traced points needs a second click to go.
+// (A native confirm() can be blocked in a sandboxed frame, so don't rely on one.)
+var armedClose=null, armedT=null;
+function closeDoc(i){
+  var d=S.docs[i]; if(!d) return;
+  flushDoc();
+  var pts=(d.series||[]).reduce(function(a,s){ return a+(s.pts?s.pts.length:0); },0);
+  if(pts && armedClose!==d.id){
+    armedClose=d.id;
+    clearTimeout(armedT);
+    armedT=setTimeout(function(){ armedClose=null; }, 4000);
+    toast('Click × again to close "'+(d.name||'Sheet '+(i+1))+'" and drop '+pts+' point'+(pts===1?'':'s'));
+    return;
+  }
+  armedClose=null; clearTimeout(armedT);
+  idbPut('img:'+d.id, null);
+  S.docs.splice(i,1);
+  if(!S.docs.length) S.docs.push(newDoc(''));
+  S.docIx=Math.min(S.docIx>i?S.docIx-1:S.docIx, S.docs.length-1);
+  adoptDoc(curDoc(), touch);
+}
+
+// Double-click a tab to give the sheet a name you will recognise — screenshot
+// filenames are useless as labels.
+function startRename(i, el){
+  var d=S.docs[i], nm=el.querySelector('.nm');
+  if(!d||!nm) return;
+  var inp=document.createElement('input');
+  inp.type='text'; inp.className='tabname'; inp.spellcheck=false;
+  inp.value = d.name || ('Sheet '+(i+1));
+  nm.replaceWith(inp);
+  S.renaming=true;
+  inp.focus(); inp.select();
+  var closed=false;
+  var done=function(commit){
+    if(closed) return; closed=true; S.renaming=false;
+    if(commit) {
+      var v=inp.value.trim();
+      d.name=v;
+      if(i===S.docIx){ S.name=v; $('fileName').textContent=v; }
+    }
+    renderTabs(); touch();
+  };
+  inp.addEventListener('keydown', function(ev){
+    ev.stopPropagation();
+    if(ev.key==='Enter') done(true);
+    else if(ev.key==='Escape') done(false);
+  });
+  inp.addEventListener('blur', function(){ done(true); });
+  ['click','dblclick','pointerdown'].forEach(function(t){
+    inp.addEventListener(t, function(ev){ ev.stopPropagation(); });
+  });
+}
+
+/* Duplicate a sheet: image, calibration, grid, pixel box, curves and points.
+   Handy for tracing a second curve family off the same screenshot without
+   re-doing the axes. */
+function dupDoc(i){
+  flushDoc();
+  var src=S.docs[i];
+  if(!src) return;
+  var build=function(imgSrc){
+    var d=newDoc((src.name||('Sheet '+(i+1)))+' copy');
+    d.dims=src.dims;
+    d.cal=JSON.parse(JSON.stringify(src.cal||{}));
+    d.val=JSON.parse(JSON.stringify(src.val||{}));
+    d.logX=!!src.logX; d.logY=!!src.logY;
+    d.gridX=src.gridX||''; d.gridY=src.gridY||'';
+    d.pxBox=src.pxBox?JSON.parse(JSON.stringify(src.pxBox)):null;
+    d.series=JSON.parse(JSON.stringify(src.series||[]));
+    d.active=src.active; d.seq=src.seq||0;
+    if(imgSrc){
+      d.hasImage=true;
+      if(typeof imgSrc==='string') d.dataUrl=imgSrc; else d.blob=imgSrc;
+      idbPut('img:'+d.id, imgSrc);
+    }
+    S.docs.splice(i+1,0,d);
+    S.docIx=i+1;
+    adoptDoc(d, function(){
+      renderTabs(); touch();
+      toast('Duplicated “'+(src.name||('Sheet '+(i+1)))+'”');
+    });
+  };
+  if(src.blob||src.dataUrl) build(src.blob||src.dataUrl);
+  else idbGet('img:'+src.id, function(v){ build(v||null); });
+}
+
+// Right-click menu on a tab.
+function openTabMenu(i, x, y){
+  var m=$('tabMenu');
+  m.hidden=false;
+  var w=m.offsetWidth||160, h=m.offsetHeight||100;
+  m.style.left=Math.max(4, Math.min(x, window.innerWidth-w-6))+'px';
+  m.style.top =Math.max(4, Math.min(y, window.innerHeight-h-6))+'px';
+  m.dataset.idx=String(i);
+  var close=function(){ m.hidden=true; document.removeEventListener('pointerdown',away,true); };
+  var away=function(e){ if(!m.contains(e.target)) close(); };
+  setTimeout(function(){ document.addEventListener('pointerdown',away,true); },0);
+  m._close=close;
+}
+$('tabMenu').addEventListener('click', function(e){
+  var b=e.target.closest('button'); if(!b) return;
+  var i=parseInt($('tabMenu').dataset.idx,10);
+  if($('tabMenu')._close) $('tabMenu')._close();
+  if(!S.docs[i]) return;
+  var a=b.getAttribute('data-a');
+  if(a==='dup'){ dupDoc(i); return; }
+  if(a==='close'){ closeDoc(i); return; }
+  if(a==='rename'){
+    if(i!==S.docIx) gotoDoc(i);
+    var live=$('tabs').children[i];
+    if(live) startRename(i, live);
+  }
+});
+
+function renderTabs(){
+  if(S.renaming) return;   // never yank the field out from under an edit
+  flushDoc();
+  var wrap=$('tabs');
+  wrap.innerHTML='';
+  S.docs.forEach(function(d,i){
+    var pts=(i===S.docIx? S.series : d.series).reduce(function(a,s){ return a+(s.pts?s.pts.length:0); },0);
+    var el=document.createElement('div');
+    el.className='tab'+(i===S.docIx?' on':'');
+    el.innerHTML='<span class="nm"></span>'+(pts?'<span class="ct">'+pts+'</span>':'')+
+                 '<button class="x" title="Close sheet">&#10005;</button>';
+    el.querySelector('.nm').textContent = d.name || ('Sheet '+(i+1));
+    el.title = (d.name || ('Sheet '+(i+1))) + ' — double-click to rename, right-click for more';
+    el.addEventListener('click', function(e){
+      if(e.target.classList.contains('x')){ e.stopPropagation(); closeDoc(i); return; }
+      gotoDoc(i);
+    });
+    el.addEventListener('dblclick', function(e){
+      if(e.target.classList.contains('x')) return;
+      e.stopPropagation(); e.preventDefault();
+      if(i!==S.docIx) gotoDoc(i);          // this rebuilds the strip
+      var live=$('tabs').children[i];
+      if(live) startRename(i, live);
+    });
+    el.addEventListener('contextmenu', function(e){
+      e.preventDefault(); e.stopPropagation();
+      openTabMenu(i, e.clientX, e.clientY);
+    });
+    wrap.appendChild(el);
+  });
+  var add=document.createElement('button');
+  add.className='tabadd'; add.textContent='+ Image'; add.title='Add another graph as a new sheet';
+  add.addEventListener('click', addDoc);
+  wrap.appendChild(add);
+}
+
+function sessionData(){
+  flushDoc();
+  return {
+    v:2,
+    docs:S.docs.map(function(d){
+      return {id:d.id, name:d.name, dims:d.dims, hasImage:d.hasImage, cal:d.cal, val:d.val,
+              logX:d.logX, logY:d.logY, pxBox:d.pxBox, gridX:d.gridX, gridY:d.gridY, active:d.active, seq:d.seq,
+              series:(d.series||[]).map(function(s){
+                return {id:s.id, name:s.name, color:s.color, show:s.show, pts:s.pts, fit:s.fit, trace:s.trace};
+              })};
+    }),
+    docIx:S.docIx, docSeq:S.docSeq,
+    out:{mode:S.out.mode, n:S.out.n, shared:S.out.shared,
+         resMode:S.out.resMode, px:S.out.px, vals:S.out.vals}
+  };
+}
+
+function saveImage(src){ var d=curDoc(); if(d) idbPut('img:'+d.id, src); }
+
+var saveT=null, restoring=true;
+function touch(){
+  if(restoring) return;
+  clearTimeout(saveT);
+  saveT=setTimeout(function(){
+    idbPut('session', sessionData(), function(ok){
+      var t=$('savedTag');
+      if(ok){
+        t.textContent='Auto-saved';
+        t.className='saved lbl';
+        t.title=hosted ? 'Your work stays here. Clearing this site’s cookies resets autosave.' :
+          'Your work is kept in this browser and comes back when you reopen the page.';
+      } else {
+        t.textContent='Auto-save off';
+        t.className='saved lbl offtag';
+        t.title='This browser has blocked autosave. Use Save project to download your work.';
+      }
+    });
+  }, 500);
+}
+
+function syncControls(){
+  ['x1','x2','y1','y2'].forEach(function(k){
+    var i=document.querySelector('input[data-val="'+k+'"]');
+    if(i) i.value = S.val[k]==null ? '' : S.val[k];
+  });
+  $('logX').checked=!!S.logX; $('logY').checked=!!S.logY;
+  $('gridX').value=S.gridX||''; $('gridY').value=S.gridY||'';
+  $('nPts').value=S.out.n;
+  $('pxStep').value=S.out.px;
+  $('sharedX').checked=!!S.out.shared;
+  document.querySelectorAll('#outMode button').forEach(function(b){
+    b.classList.toggle('on', b.getAttribute('data-mode')===S.out.mode);
+  });
+  document.querySelectorAll('#resMode button').forEach(function(b){
+    b.classList.toggle('on', b.getAttribute('data-res')===S.out.resMode);
+  });
+  document.querySelectorAll('#valMode button').forEach(function(b){
+    b.classList.toggle('on', b.getAttribute('data-val')===S.out.vals);
+  });
+  var even=S.out.mode==='even';
+  $('rowShared').style.display='';   // meaningful in both modes
+  $('rowStep').style.display=(even && S.out.resMode==='px')?'':'none';
+  $('rowN').style.display=(even && S.out.resMode==='n')?'':'none';
+  $('rowPxBox').style.display='';   // the pixel box is a visual aid in every mode
+}
+
+// Accepts v2 (sheets) and v1 (single image) documents alike.
+function applySession(d, done, fromAutosave){
+  if(!d) return false;
+  var list=projectSheets(d);
+  S.docs = list.map(function(o){
+    var n=newDoc(typeof o.name==='string' ? o.name : '');
+    if(fromAutosave) n.id = o.id || n.id;
+    n.dims = typeof o.dims==='string' ? o.dims : '';
+    n.hasImage = fromAutosave ? !!(o.hasImage || n.dims) : !!o.image;
+    Object.assign(n.cal,o.cal);
+    Object.assign(n.val,o.val);
+    n.logX = !!o.logX; n.logY = !!o.logY; n.pxBox = o.pxBox || null; n.gridX=o.gridX||''; n.gridY=o.gridY||'';
+    n.series = (o.series && o.series.length) ? o.series : [];
+    n.series.forEach(function(sr){
+      if(!sr.fit) sr.fit={type:'none',degree:2,period:2};
+      if(!sr.trace) sr.trace={rgb:null,tol:60,shared:false,mask:null};
+      sr.fit.degree=Number.isFinite(sr.fit.degree) ? sr.fit.degree : 2;
+      sr.fit.period=Number.isFinite(sr.fit.period) ? sr.fit.period : 2;
+      sr.trace.tol=Number.isFinite(sr.trace.tol) ? sr.trace.tol : 60;
+      sr.trace.every=Number.isFinite(sr.trace.every) ? sr.trace.every : null;
+      if(sr.trace.mask && !Number.isFinite(sr.trace.mask.r)) sr.trace.mask.r=20;
+      if(!/^#[0-9a-f]{6}$/i.test(sr.color)) sr.color=COLORS[(sr.id || 0) % COLORS.length] || COLORS[0];
+    });
+    n.active = o.active;
+    n.seq = o.seq || 0;
+    n.series.forEach(function(s){ n.seq=Math.max(n.seq, s.id||0); });
+    if(o.image && !fromAutosave) n.dataUrl = o.image;
+    return n;
+  });
+  if(fromAutosave) S.docSeq = d.docSeq || 0;
+  S.docs.forEach(function(o){ S.docSeq=Math.max(S.docSeq, o.id||0); });
+  S.docIx = Number.isInteger(d.docIx) ? Math.min(Math.max(0,d.docIx),S.docs.length-1) : 0;
+  S.out=defaultOutput();
+  if(d.out){
+    if(d.out.mode==='even') S.out.mode='even';
+    if(Number.isFinite(d.out.n)) S.out.n=Math.max(2,Math.min(5000,Math.round(d.out.n)));
+    if(d.out.resMode==='n') S.out.resMode='n';
+    if(d.out.vals==='fit') S.out.vals='fit';
+    if(Number.isFinite(d.out.px)) S.out.px=Math.max(.1,Math.min(500,d.out.px));
+    if(typeof d.out.shared==='boolean') S.out.shared=d.out.shared;
+  }
+  adoptDoc(curDoc(), done);
+  return true;
+}
+
+// Embed every sheet's image, so one .curvedig.json is the whole document.
+function docImage(d, cb){
+  if(d.dataUrl) return cb(d.dataUrl);
+  var src=d.blob;
+  if(src){
+    var fr=new FileReader();
+    fr.onload=function(){ cb(fr.result); };
+    fr.onerror=function(){ cb(null); };
+    fr.readAsDataURL(src);
+    return;
+  }
+  idbGet('img:'+d.id, function(v){
+    if(!v) return cb(null);
+    if(typeof v==='string') return cb(v);
+    var fr2=new FileReader();
+    fr2.onload=function(){ cb(fr2.result); };
+    fr2.onerror=function(){ cb(null); };
+    fr2.readAsDataURL(v);
+  });
+}
+
+function downloadFile(name, text, type){
+  try{
+    var blob=new Blob([text],{type:type});
+    var url=URL.createObjectURL(blob);
+    var link=document.createElement('a');
+    link.href=url;
+    link.download=name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); },4000);
+    toast('Download started: '+name);
+  }catch(error){
+    toast('Could not start the download');
+  }
+}
+
+function exportName(name){
+  return name.replace(/\.[a-z0-9]+$/i,'').replace(/[\\/:*?"<>|]/g,'-').trim() || 'graph-trace';
+}
+
+function saveProject(){
+  var data=JSON.parse(JSON.stringify(sessionData()));
+  var sheets=S.docs.map(function(sheet){ return Object.assign({},sheet); });
+  var i=0, n=sheets.length;
+  toast('Packing '+n+' sheet'+(n===1?'':'s')+'…');
+  (function next(){
+    if(i>=n){
+      var name=exportName(data.docs[0].name)+'.curvedig.json';
+      downloadFile(name, JSON.stringify(data), 'application/json');
+      return;
+    }
+    var k=i++;
+    docImage(sheets[k], function(url){
+      if(sheets[k].hasImage && !url){ toast('Could not include the image from sheet '+(k+1)); return; }
+      data.docs[k].image=url||null;
+      next();
+    });
+  })();
+}
+
+function projectSheets(data){
+  if(!data || typeof data!=='object') return [];
+  if(Array.isArray(data.docs) && data.docs.length) return data.docs;
+  return Array.isArray(data.series) ? [data] : [];
+}
+
+function validProject(data){
+  var sheets=projectSheets(data);
+  return sheets.length>0 && sheets.every(function(sheet){
+    if(!sheet || typeof sheet!=='object' || !Array.isArray(sheet.series)) return false;
+    if(sheet.image && (typeof sheet.image!=='string' || !/^data:(image\/[a-z0-9.+-]+|application\/octet-stream)[;,]/i.test(sheet.image))) return false;
+    if(sheet.cal && !['x1','x2','y1','y2'].every(function(key){
+      var point=sheet.cal[key];
+      return point==null || (Number.isFinite(point.px) && Number.isFinite(point.py));
+    })) return false;
+    return sheet.series.every(function(curve){
+      if(!curve || typeof curve.name!=='string' || !Array.isArray(curve.pts)) return false;
+      if(curve.fit && typeof curve.fit!=='object') return false;
+      if(curve.trace){
+        if(typeof curve.trace!=='object') return false;
+        var rgb=curve.trace.rgb, mask=curve.trace.mask;
+        if(rgb && (!Array.isArray(rgb) || rgb.length!==3 || !rgb.every(Number.isFinite))) return false;
+        if(mask && (!Array.isArray(mask.strokes) || !mask.strokes.every(function(stroke){
+          return Array.isArray(stroke) && stroke.every(function(point){
+            return point && Number.isFinite(point.x) && Number.isFinite(point.y);
+          });
+        }))) return false;
+      }
+      return curve.pts.every(function(point){
+        return point && Number.isFinite(point.px) && Number.isFinite(point.py);
+      });
+    });
+  });
+}
+
+function openProject(f){
+  var request=++imageRequest;
+  var fr=new FileReader();
+  fr.onload=function(){
+    if(request!==imageRequest) return;
+    var data;
+    try{ data=JSON.parse(fr.result); }catch(error){
+      toast('Could not parse this project file'); return;
+    }
+    if(data && typeof data.html==='string' && !projectSheets(data).length){
+      toast('This file contains the app. Open a .curvedig.json project instead.'); return;
+    }
+    if(!validProject(data)){ toast('This is not a valid Curve Digitizer project'); return; }
+    flushDoc();
+    var previousSheets=S.docs;
+    applySession(data);
+    storeImportedProject(previousSheets);
+    toast('Opened '+(f.name||'project')+' with '+S.docs.length+' sheet'+(S.docs.length===1?'':'s'));
+  };
+  fr.onerror=function(){ if(request===imageRequest) toast('Could not read that file'); };
+  fr.readAsText(f);
+}
+
+function storeImportedProject(previousSheets){
+  var project=sessionData();
+  var sheets=S.docs.slice();
+  idb(function(db){
+    if(!db) return;
+    try{
+      var store=db.transaction('state','readwrite').objectStore('state');
+      sheets.forEach(function(sheet){ if(sheet.dataUrl) store.put(sheet.dataUrl,'img:'+sheet.id); });
+      store.put(project,'session');
+      previousSheets.forEach(function(sheet){ store.delete('img:'+sheet.id); });
+    }catch(error){
+      // The open project remains available for a manual download.
+    }
+  });
+}
+
+$('btnSaveProj').addEventListener('click', saveProject);
+$('btnOpenProj').addEventListener('click', function(){ $('fileProj').click(); });
+$('fileProj').addEventListener('change', function(e){
+  if(e.target.files[0]) openProject(e.target.files[0]);
+  e.target.value='';
+});
+
+/* ---------------- boot ---------------- */
+if(hosted){
+  $('privacyNote').textContent='Images and traced data stay in your browser. Clearing this site’s cookies resets autosave.';
+  window.addEventListener('focus',storageIsCurrent);
+  window.addEventListener('pageshow',storageIsCurrent);
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='visible') storageIsCurrent();
+  });
+  ['pointerdown','keydown','paste','drop'].forEach(function(type){
+    document.addEventListener(type,function(event){
+      if(!storageIsCurrent()){
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },true);
+  });
+}
+S.docs=[newDoc('')];
+S.docIx=0;
+addSeries();
+flushDoc();
+syncControls(); renderCurves(); renderAxes(); renderTabs(); renderTable();
+
+idbGet('session', function(data){
+  restoring=false;
+  if(imageRequest || !validProject(data)) return;
+  var sheets=projectSheets(data);
+  if(sheets.length>1 || sheets.some(function(sheet){
+    return sheet.name || sheet.hasImage || sheet.dims || Object.values(sheet.cal || {}).some(Boolean) ||
+      sheet.series.some(function(curve){ return curve.pts.length; });
+  })){
+    applySession(data, function(){ toast('Restored your last session'); }, true);
+  }
+});
+new ResizeObserver(resize).observe(stage);
+window.addEventListener('resize', resize);
+resize();
+})();
+</script>
+</body>
+</html>
